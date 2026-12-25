@@ -1,0 +1,24 @@
+{
+  "name": "jacobin",
+  "repository": "https://github.com/1412SamZ/jacobin.git",
+  "branch": "main",
+  "local_repo": "vendor/jacobin",
+  "bundle_version": "0.6.0",
+  "commit": "aa8688f07f827c42552e74afdf38e4ae771062e7",
+  "previous_commit": "dafaca88623dcf6f4260f232c82873c005ebd275",
+  "skills_path": "vendor/jacobin/skills",
+  "skills": [
+    "jacobin",
+    "jacobin-acceptance",
+    "jacobin-coordination",
+    "jacobin-defect",
+    "jacobin-methodology",
+    "jacobin-scope",
+    "jacobin-upgrader"
+  ],
+  "packs": [
+    "packs/android-automotive/jacobin-review",
+    "packs/connectivity/jacobin-connectivity-review"
+  ],
+  "updated_at": "2026-12-25T15:39:47Z"
+}

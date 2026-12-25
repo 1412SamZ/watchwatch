@@ -1,0 +1,27 @@
+# macOS & tooling
+.DS_Store
+__pycache__/
+*.py[cod]
+
+# Swift / Xcode build & user state
+.build/
+.swiftpm/
+DerivedData/
+**/xcuserdata/
+*.xcuserstate
+**/project.xcworkspace/xcuserdata/
+
+# Local test artifacts & screenshots
+.test-artifacts/
+
+# Secrets, local TLS material & runtime sequence state
+*.p12
+*.pem
+*.key
+*.mobileprovision
+server-seq.json
+.env
+.env.*
+
+# Independently managed upstream skill repo (synced via scripts/update-skills.sh)
+vendor/jacobin/
