@@ -68,9 +68,11 @@ public struct OfficeLayout: Equatable, Sendable {
         var idx = 0
         for r in 0..<rows {
             for c in 0..<cols {
-                let deskX = hSpacing + c * (deskW + hSpacing)
+                let deskX = (w >= 195 && cols == 2)
+                    ? (c == 0 ? 35 : 115)
+                    : (hSpacing + c * (deskW + hSpacing))
                 let bayTop = windowBottom + vGap + r * (bayH + vGap)
-                let deskY = bayTop + 18
+                let deskY = bayTop + 25
                 slots.append(
                     DeskSlot(
                         index: idx,
@@ -136,11 +138,16 @@ public struct RenderMetrics: Sendable, Equatable {
 /// Supports both v0 naive baseline (for reproducible A/B measurements) and v1 baked low-power rendering.
 public final class PixelOfficeRenderer: @unchecked Sendable {
     public let pack: PixtuoidSpritePack
+    public let chibiPack: ChibiCharacterPack?
+    public let extraShowcaseDLCs: [ChibiCharacterData]
+    public var enabledDLCIds: Set<String> = ["deepseek"]
+    public var allowDLCForUnmatched: Bool = false
     public var metrics = RenderMetrics()
 
     private var cachedBgKey: String?
     private var cachedBgPixels: [RGBA8] = []
     private var decodedSpriteCache: [String: DecodedSprite] = [:]
+    private var decodedChibiCache: [String: DecodedSprite] = [:]
     private var workingPixels: [RGBA8] = []
     private var lastFrameW = 0
     private var lastFrameH = 0
@@ -152,8 +159,14 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         let marks: [String: [Int]]
     }
 
-    public init(pack: PixtuoidSpritePack) {
+    public init(
+        pack: PixtuoidSpritePack,
+        chibiPack: ChibiCharacterPack? = nil,
+        extraShowcaseDLCs: [ChibiCharacterData] = []
+    ) {
         self.pack = pack
+        self.chibiPack = chibiPack
+        self.extraShowcaseDLCs = extraShowcaseDLCs
     }
 
     public func resetMetrics() {
@@ -163,6 +176,7 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
     public func invalidateCache() {
         cachedBgKey = nil
         decodedSpriteCache.removeAll(keepingCapacity: true)
+        decodedChibiCache.removeAll(keepingCapacity: true)
     }
 
     /// True only when the scene is active/wrist-up AND either v0 baseline is selected
@@ -226,6 +240,12 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         }
 
         // Draw dynamic agents paged cleanly (priority order already sorted in WatchSummary).
+        let assignedChibis = chibiPack?.assignCharacters(
+            for: summary.agents,
+            enabledDLCIds: enabledDLCIds,
+            allowDLCForUnmatched: allowDLCForUnmatched,
+            extraDLCs: extraShowcaseDLCs
+        ) ?? []
         let startIdx = max(0, pageIndex) * layout.desksPerPage
         for slot in layout.slots {
             let agentIdx = startIdx + slot.index
@@ -246,69 +266,81 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
             let isTyping = agent.activity.state == .running
             let isAlert = agent.activity.state == .requiresAction
             let isSleeping = agent.activity.state == .idle || agent.activity.state == .unknown
-
-            // Deterministic per-agent look (shirt hue by cwd/source team, hair & skin by id).
-            let teamHash = abs((agent.cwdBasename ?? agent.source).utf8.reduce(5381) { ($0 << 5) &+ $0 &+ Int($1) })
-            let idHash = Int(agent.id & 0xFFFF)
-            let shirt = PixtuoidTheme.shirtColors[teamHash % PixtuoidTheme.shirtColors.count]
-            let hair = PixtuoidTheme.hairColors[(idHash / 7) % PixtuoidTheme.hairColors.count]
-            let skin = PixtuoidTheme.skinColors[(idHash / 3) % PixtuoidTheme.skinColors.count]
-            let hairstyle = pack.hairstyles.isEmpty ? "crop" : pack.hairstyles[idHash % pack.hairstyles.count]
-
-            let charOverrides: [Character: RGBA8] = [
-                "B": shirt,
-                "H": hair,
-                "S": skin,
-            ]
+            let assignedChibi = agentIdx < assignedChibis.count ? assignedChibis[agentIdx] : nil
 
             // Ground shadow beneath bay + cozy warm/amber desk lamp glow pool
-            fillRect(&workingPixels, w: w, h: h, x: slot.deskOriginX + 1, y: slot.deskOriginY + 30, rw: 54, rh: 7, color: PixtuoidTheme.shadow)
+            fillRect(&workingPixels, w: w, h: h, x: slot.deskOriginX + 1, y: slot.deskOriginY + 26, rw: 54, rh: 5, color: PixtuoidTheme.shadow)
             if isAlert {
-                let pulse: UInt8 = (tick % 2 == 0) ? 54 : 36
-                drawSoftGlow(&workingPixels, w: w, h: h, cx: slot.deskOriginX + 28, cy: slot.deskOriginY + 4, radius: 26, color: PixtuoidTheme.lampGlowAlert, maxAlpha: pulse)
+                let pulse: UInt8 = (tick % 2 == 0) ? 58 : 40
+                drawSoftGlow(&workingPixels, w: w, h: h, cx: slot.deskOriginX + 28, cy: slot.deskOriginY - 2, radius: 27, color: PixtuoidTheme.lampGlowAlert, maxAlpha: pulse)
             } else if isTyping {
-                let pulse: UInt8 = (tick % 2 == 0) ? 56 : 40
-                drawSoftGlow(&workingPixels, w: w, h: h, cx: slot.deskOriginX + 16, cy: slot.deskOriginY + 6, radius: 26, color: PixtuoidTheme.lampGlowWarm, maxAlpha: pulse)
+                let pulse: UInt8 = (tick % 2 == 0) ? 54 : 38
+                let glowColor = (assignedChibi?.isDLC == true) ? RGBA8(hex: 0x82b2ff) : PixtuoidTheme.lampGlowWarm
+                drawSoftGlow(&workingPixels, w: w, h: h, cx: slot.deskOriginX + 28, cy: slot.deskOriginY - 2, radius: 26, color: glowColor, maxAlpha: pulse)
             } else {
-                drawSoftGlow(&workingPixels, w: w, h: h, cx: slot.deskOriginX + 14, cy: slot.deskOriginY + 10, radius: 18, color: PixtuoidTheme.lampGlowCool, maxAlpha: 14)
+                drawSoftGlow(&workingPixels, w: w, h: h, cx: slot.deskOriginX + 14, cy: slot.deskOriginY + 6, radius: 16, color: PixtuoidTheme.lampGlowCool, maxAlpha: 8)
             }
 
-            // Character sprite + hairstyle behind layer (seated behind the desk)
-            let charSpriteName: String
-            let charYOffset: Int
-            if isTyping {
-                charSpriteName = (tick % 2 == 0) ? "typing_0@4x" : "typing_1@4x"
-                charYOffset = -27
-            } else if isSleeping {
-                charSpriteName = (tick % 4 < 2) ? "seated_sleeping@4x" : "seated_sleeping_alt@4x"
-                charYOffset = -24
-            } else {
-                charSpriteName = "seated@4x"
-                charYOffset = -24
-            }
-
-            let charX = slot.deskOriginX + 12
-            let charY = slot.deskOriginY + charYOffset
-            let lookKey = "\(agent.id)|\(teamHash % PixtuoidTheme.shirtColors.count)|\(idHash % max(1, pack.hairstyles.count))"
-            if let body = decodedSprite(charSpriteName, lookKey: lookKey, overrides: charOverrides, mode: mode) {
-                let bodyHead = body.marks["head.front"] ?? [16, 12]
-                if let hairBehind = decodedSprite("hair_\(hairstyle)_front_behind@4x", lookKey: lookKey, overrides: charOverrides, mode: mode) {
-                    let hMark = hairBehind.marks["head.front"] ?? [16, 18]
-                    blitDecoded(hairBehind, into: &workingPixels, w: w, h: h, x: charX + bodyHead[0] - hMark[0], y: charY + bodyHead[1] - hMark[1])
+            if let chibi = assignedChibi {
+                // Crisp forward-facing Q-chibi sprite with deterministic mix-and-match palette, 4 eye styles,
+                // swappable studio/cat-ear headphones, and unified `- -` dimmed idle state.
+                let stateKey = isAlert ? "waiting" : (isTyping ? "working" : "idle")
+                let look = ChibiLook.resolve(for: agent.id, character: chibi)
+                let bobY = (isTyping && tick % 2 == 1) ? 1 : 0
+                if let decoded = decodedChibi(chibi, look: look, stateKey: stateKey, dimIdle: isSleeping, mode: mode) {
+                    let sx = slot.deskOriginX + 28 - chibi.eyeCenterX
+                    let sy = (slot.deskOriginY + 2) - chibi.chinY + bobY
+                    blitDecoded(decoded, into: &workingPixels, w: w, h: h, x: sx, y: sy)
                     spritesThisFrame += 1
                 }
-                blitDecoded(body, into: &workingPixels, w: w, h: h, x: charX, y: charY)
-                spritesThisFrame += 1
-                if let hairOver = decodedSprite("hair_\(hairstyle)_front_over@4x", lookKey: lookKey, overrides: charOverrides, mode: mode) {
-                    let hMark = hairOver.marks["head.front"] ?? [16, 18]
-                    blitDecoded(hairOver, into: &workingPixels, w: w, h: h, x: charX + bodyHead[0] - hMark[0], y: charY + bodyHead[1] - hMark[1])
+            } else {
+                // Deterministic legacy Pixtuoid fallback when chibi pack is absent.
+                let teamHash = abs((agent.cwdBasename ?? agent.source).utf8.reduce(5381) { ($0 << 5) &+ $0 &+ Int($1) })
+                let idHash = Int(agent.id & 0xFFFF)
+                let shirt = PixtuoidTheme.shirtColors[teamHash % PixtuoidTheme.shirtColors.count]
+                let hair = PixtuoidTheme.hairColors[(idHash / 7) % PixtuoidTheme.hairColors.count]
+                let skin = PixtuoidTheme.skinColors[(idHash / 3) % PixtuoidTheme.skinColors.count]
+                let hairstyle = pack.hairstyles.isEmpty ? "crop" : pack.hairstyles[idHash % pack.hairstyles.count]
+                let charOverrides: [Character: RGBA8] = [
+                    "B": shirt,
+                    "H": hair,
+                    "S": skin,
+                ]
+                let charSpriteName: String
+                let charYOffset: Int
+                if isTyping {
+                    charSpriteName = (tick % 2 == 0) ? "typing_0@4x" : "typing_1@4x"
+                    charYOffset = -27
+                } else if isSleeping {
+                    charSpriteName = (tick % 4 < 2) ? "seated_sleeping@4x" : "seated_sleeping_alt@4x"
+                    charYOffset = -24
+                } else {
+                    charSpriteName = "seated@4x"
+                    charYOffset = -24
+                }
+                let charX = slot.deskOriginX + 12
+                let charY = slot.deskOriginY + charYOffset
+                let lookKey = "\(agent.id)|\(teamHash % PixtuoidTheme.shirtColors.count)|\(idHash % max(1, pack.hairstyles.count))"
+                if let body = decodedSprite(charSpriteName, lookKey: lookKey, overrides: charOverrides, mode: mode) {
+                    let bodyHead = body.marks["head.front"] ?? [16, 12]
+                    if let hairBehind = decodedSprite("hair_\(hairstyle)_front_behind@4x", lookKey: lookKey, overrides: charOverrides, mode: mode) {
+                        let hMark = hairBehind.marks["head.front"] ?? [16, 18]
+                        blitDecoded(hairBehind, into: &workingPixels, w: w, h: h, x: charX + bodyHead[0] - hMark[0], y: charY + bodyHead[1] - hMark[1])
+                        spritesThisFrame += 1
+                    }
+                    blitDecoded(body, into: &workingPixels, w: w, h: h, x: charX, y: charY)
                     spritesThisFrame += 1
+                    if let hairOver = decodedSprite("hair_\(hairstyle)_front_over@4x", lookKey: lookKey, overrides: charOverrides, mode: mode) {
+                        let hMark = hairOver.marks["head.front"] ?? [16, 18]
+                        blitDecoded(hairOver, into: &workingPixels, w: w, h: h, x: charX + bodyHead[0] - hMark[0], y: charY + bodyHead[1] - hMark[1])
+                        spritesThisFrame += 1
+                    }
                 }
             }
 
             // Desk (monitor back turns to viewer; LED strip sits STRICTLY inside bezel & BEHIND paper stack!)
             if let desk = decodedSprite("desk@4x", lookKey: "static", overrides: [:], mode: mode) {
-                blitDecoded(desk, into: &workingPixels, w: w, h: h, x: slot.deskOriginX, y: slot.deskOriginY)
+                blitDecoded(desk, into: &workingPixels, w: w, h: h, x: slot.deskOriginX, y: slot.deskOriginY, dimIdle: isSleeping)
                 spritesThisFrame += 1
 
                 // Per-tool monitor rim LED confined cleanly inside monitor bezel (drawn BEFORE paper stack!)
@@ -322,19 +354,19 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
 
                 // Coffee cup at @mark cup
                 if let cupMark = desk.marks["cup"], let cup = decodedSprite("desk_cup@4x", lookKey: "static", overrides: [:], mode: mode) {
-                    blitDecoded(cup, into: &workingPixels, w: w, h: h, x: slot.deskOriginX + cupMark[0] - 4, y: slot.deskOriginY + cupMark[1] - 4)
+                    blitDecoded(cup, into: &workingPixels, w: w, h: h, x: slot.deskOriginX + cupMark[0] - 4, y: slot.deskOriginY + cupMark[1] - 4, dimIdle: isSleeping)
                     spritesThisFrame += 1
                 }
 
-                // Scaled token stack at @mark tower (tiered buckets so stacks show real variety!)
+                // Scaled token stack at @mark tower (dimmed when idle so paper never outshines faces!)
                 if agent.tokens > 8_000, let towerMark = desk.marks["tower"] {
                     if agent.tokens < 30_000, let sheet = decodedSprite("token_sheet@4x", lookKey: "static", overrides: [:], mode: mode) {
-                        blitDecoded(sheet, into: &workingPixels, w: w, h: h, x: slot.deskOriginX + towerMark[0] - 6, y: slot.deskOriginY + towerMark[1] - 2)
+                        blitDecoded(sheet, into: &workingPixels, w: w, h: h, x: slot.deskOriginX + towerMark[0] - 6, y: slot.deskOriginY + towerMark[1] - 2, dimIdle: isSleeping)
                         spritesThisFrame += 1
                     } else {
                         let frameIdx = agent.tokens > 250_000 ? 2 : (agent.tokens > 90_000 ? 1 : 0)
                         if let tower = decodedSprite("token_tower@4x", frameIndex: frameIdx, lookKey: "static", overrides: [:], mode: mode) {
-                            blitDecoded(tower, into: &workingPixels, w: w, h: h, x: slot.deskOriginX + towerMark[0] - 6, y: slot.deskOriginY + towerMark[1] - tower.h + 4)
+                            blitDecoded(tower, into: &workingPixels, w: w, h: h, x: slot.deskOriginX + towerMark[0] - 6, y: slot.deskOriginY + towerMark[1] - tower.h + 4, dimIdle: isSleeping)
                             spritesThisFrame += 1
                         }
                     }
@@ -366,14 +398,14 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
                 }
                 drawNameplate(
                     title: shortWatchLabel(agent),
-                    accent: PixtuoidTheme.sourceHue(agent.sourcePrefix),
+                    accent: isSleeping ? RGBA8(hex: 0x5c627a) : PixtuoidTheme.sourceHue(agent.sourcePrefix),
                     border: borderColor,
                     textColor: labelColor,
                     into: &workingPixels,
                     w: w,
                     h: h,
                     centerX: slot.deskOriginX + 28,
-                    topY: slot.deskOriginY + 27
+                    topY: slot.deskOriginY + 17
                 )
             }
 
@@ -384,8 +416,8 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         if w >= 195 {
             let catKey = summary.runningCount > 0 ? ((tick % 2 == 0) ? "cat_sit_0@4x" : "cat_sit_1@4x") : ((tick % 4 < 2) ? "cat_sleep_0@4x" : "cat_sleep_1@4x")
             if let cat = decodedSprite(catKey, lookKey: "static", overrides: [:], mode: mode) {
-                let catX = w - cat.w - 13
-                let catY = h - cat.h - 25
+                let catX = w - cat.w - 8
+                let catY = h - cat.h - 24
                 // Soft contact shadow + cozy plum rug inset comfortably from physical bezel curve
                 fillRect(&workingPixels, w: w, h: h, x: catX - 2, y: catY + cat.h - 4, rw: cat.w + 4, rh: 6, color: PixtuoidTheme.shadow)
                 fillRect(&workingPixels, w: w, h: h, x: catX - 1, y: catY + cat.h - 4, rw: cat.w + 2, rh: 5, color: PixtuoidTheme.rugTrim)
@@ -554,7 +586,7 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
                 sprites += 1
             }
             if let flower = pack.frame("plant_flower@4x") {
-                let fx = 10
+                let fx = 6
                 let fy = h - 22 - 22
                 fillRect(&pixels, w: w, h: h, x: fx + 4, y: fy + flower.h - 3, rw: 16, rh: 4, color: PixtuoidTheme.shadow)
                 blit(flower, into: &pixels, w: w, h: h, x: fx, y: fy, overrides: [:])
@@ -611,9 +643,10 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         fillRect(&pixels, w: w, h: h, x: bx, y: by, rw: bw, rh: bh, color: PixtuoidTheme.labelRequiresAction)
         // Pointer tail
         fillRect(&pixels, w: w, h: h, x: cx - 1, y: by + bh, rw: 3, rh: 2, color: PixtuoidTheme.labelRequiresAction)
-        // Crisp dark `?` glyph
+        // Crisp dark `!` glyph matching HUD alert triangle
         let ink = RGBA8(hex: 0x1a1400)
-        drawPixelText("?", into: &pixels, w: w, h: h, x: cx - 2, y: by + 2, color: ink)
+        fillRect(&pixels, w: w, h: h, x: cx - 1, y: by + 2, rw: 2, rh: 4, color: ink)
+        fillRect(&pixels, w: w, h: h, x: cx - 1, y: by + 7, rw: 2, rh: 2, color: ink)
     }
 
     private func drawNameplate(
@@ -628,7 +661,7 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         topY: Int
     ) {
         let textW = PixelFont3x5.measureWidth(title)
-        let boxW = min(50, textW + 8)
+        let boxW = 50 // Strictly equal width across all 3 rows in CoreGraphics previews/fallbacks.
         let boxH = 9
         let bx = max(2, min(w - boxW - 2, centerX - boxW / 2))
         let by = max(1, min(h - 21 - boxH, topY))
@@ -636,13 +669,252 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         fillRect(&pixels, w: w, h: h, x: bx - 1, y: by - 1, rw: boxW + 2, rh: boxH + 2, color: border)
         fillRect(&pixels, w: w, h: h, x: bx, y: by, rw: boxW, rh: boxH, color: RGBA8(hex: 0x10121c, a: 242))
         fillRect(&pixels, w: w, h: h, x: bx + 1, y: by + 1, rw: 2, rh: boxH - 2, color: accent)
-        drawPixelText(title, into: &pixels, w: w, h: h, x: bx + 5, y: by + 2, color: textColor)
+        let textX = bx + 4 + max(0, (boxW - 6 - textW) / 2)
+        drawPixelText(title, into: &pixels, w: w, h: h, x: textX, y: by + 2, color: textColor)
     }
 
     private func shortWatchLabel(_ agent: AgentSnapshot) -> String {
         let raw = (agent.cwdBasename?.isEmpty == false ? agent.cwdBasename! : String(format: "%04x", agent.id & 0xFFFF)).uppercased()
         let clipped = String(raw.prefix(6))
         return "\(agent.sourcePrefix.uppercased())·\(clipped)"
+    }
+
+    private func decodedChibi(
+        _ chibi: ChibiCharacterData,
+        look: ChibiLook,
+        stateKey: String,
+        dimIdle: Bool,
+        mode: RenderPowerMode
+    ) -> DecodedSprite? {
+        let cacheKey = "\(chibi.id)|\(look.cacheKey)|\(stateKey)|\(dimIdle ? 1 : 0)"
+        if mode == .v1Optimized, let cached = decodedChibiCache[cacheKey] {
+            return cached
+        }
+        var pal: [Character: RGBA8] = [:]
+        for (k, v) in chibi.palette {
+            if let ch = k.first {
+                pal[ch] = RGBA8.parse(hex: v)
+            }
+        }
+        // Apply modular hair/sweater/skin recolors ONLY via explicit roleTokens (preserves outlines, glasses, hairpin, and DLC!).
+        if !chibi.isDLC, let roles = chibi.roleTokens {
+            let ramp = ChibiPalettePresets.hairRamps[look.hairIndex]
+            for s in roles.hairDark { if let c = s.first { pal[c] = ramp.0 } }
+            for s in roles.hairMid { if let c = s.first { pal[c] = ramp.1 } }
+            for s in roles.hairHi { if let c = s.first { pal[c] = ramp.2 } }
+            let sw = ChibiPalettePresets.sweaters[look.sweaterIndex]
+            for s in roles.sweater { if let c = s.first { pal[c] = sw } }
+            let sk = ChibiPalettePresets.skins[look.skinIndex]
+            for s in roles.skin { if let c = s.first { pal[c] = sk } }
+        }
+
+        let w = chibi.w
+        let h = chibi.h
+        var buf = [RGBA8]()
+        buf.reserveCapacity(w * h)
+        for row in chibi.rows {
+            for ch in row {
+                buf.append(ch == "." ? .clear : (pal[ch] ?? .clear))
+            }
+        }
+
+        let eyeToken = chibi.eyeToken.first ?? "O"
+        let outline = pal[eyeToken] ?? RGBA8(hex: 0x1a1626)
+        let leftEyeCol = chibi.leftEyeHex.map { RGBA8.parse(hex: $0) } ?? outline
+        let rightEyeCol = chibi.rightEyeHex.map { RGBA8.parse(hex: $0) } ?? outline
+        let eyeCoords = resolveEyeCoords(for: chibi, style: look.eyeStyle, stateKey: stateKey)
+        for (ex, ey) in eyeCoords where ex >= 0 && ex < w && ey >= 0 && ey < h {
+            if stateKey == "idle" {
+                buf[ey * w + ex] = outline
+            } else {
+                buf[ey * w + ex] = (ex < chibi.eyeCenterX) ? leftEyeCol : rightEyeCol
+            }
+        }
+
+        // Swappable headphone accessory layer (studio or cat-ears), independent of hair color!
+        if !chibi.isDLC, look.headgear != .none, let anchor = chibi.headgear, anchor.enabled {
+            let gPal = ChibiPalettePresets.gearPalettes[look.gearPaletteIndex]
+            drawHeadgear(
+                into: &buf,
+                w: w,
+                h: h,
+                style: look.headgear,
+                anchor: anchor,
+                eyeCenterX: chibi.eyeCenterX,
+                outline: outline,
+                gearDark: gPal.0,
+                gearMid: gPal.1,
+                gearHi: gPal.2
+            )
+        }
+
+        if dimIdle {
+            for i in 0..<buf.count where buf[i].a == 255 {
+                let c = buf[i]
+                buf[i] = RGBA8(
+                    r: UInt8(Int((Double(c.r) * 0.72 + 30.0 * 0.28).rounded())),
+                    g: UInt8(Int((Double(c.g) * 0.72 + 32.0 * 0.28).rounded())),
+                    b: UInt8(Int((Double(c.b) * 0.72 + 48.0 * 0.28).rounded())),
+                    a: 255
+                )
+            }
+        }
+        let sprite = DecodedSprite(w: w, h: h, pixels: buf, marks: [:])
+        if mode == .v1Optimized {
+            decodedChibiCache[cacheKey] = sprite
+        }
+        return sprite
+    }
+
+    private func resolveEyeCoords(
+        for chibi: ChibiCharacterData,
+        style: ChibiEyeStyle,
+        stateKey: String
+    ) -> [(Int, Int)] {
+        if stateKey == "idle" {
+            return chibi.idleEyes.compactMap { $0.count == 2 ? ($0[0], $0[1]) : nil }
+        }
+        if chibi.isDLC || chibi.id == "glasses" || style == .dot {
+            let base = (stateKey == "waiting") ? chibi.waitingEyes : chibi.workingEyes
+            return base.compactMap { $0.count == 2 ? ($0[0], $0[1]) : nil }
+        }
+        let xs = chibi.workingEyes.compactMap { $0.count == 2 ? $0[0] : nil }.sorted()
+        let ys = chibi.workingEyes.compactMap { $0.count == 2 ? $0[1] : nil }.sorted()
+        guard let lx = xs.first, let rx = xs.last, ys.count >= 3 else {
+            return chibi.workingEyes.compactMap { $0.count == 2 ? ($0[0], $0[1]) : nil }
+        }
+        let cy = ys[ys.count / 2]
+        let dy = (stateKey == "waiting") ? -1 : 0
+        switch style {
+        case .dot:
+            return [(lx, cy - 1 + dy), (lx, cy + dy), (lx, cy + 1 + dy),
+                    (rx, cy - 1 + dy), (rx, cy + dy), (rx, cy + 1 + dy)]
+        case .round:
+            return [(lx, cy + dy), (lx + 1, cy + dy), (lx, cy + 1 + dy), (lx + 1, cy + 1 + dy),
+                    (rx - 1, cy + dy), (rx, cy + dy), (rx - 1, cy + 1 + dy), (rx, cy + 1 + dy)]
+        case .sleepy:
+            return [(lx - 1, cy + dy), (lx, cy + dy), (lx + 1, cy + dy), (lx, cy + 1 + dy),
+                    (rx - 1, cy + dy), (rx, cy + dy), (rx + 1, cy + dy), (rx, cy + 1 + dy)]
+        case .smile:
+            return [(lx - 1, cy + 1 + dy), (lx, cy + dy), (lx + 1, cy + 1 + dy),
+                    (rx - 1, cy + 1 + dy), (rx, cy + dy), (rx + 1, cy + 1 + dy)]
+        }
+    }
+
+    private func drawHeadgear(
+        into buf: inout [RGBA8],
+        w: Int,
+        h: Int,
+        style: ChibiHeadgearStyle,
+        anchor: ChibiHeadgearAnchor,
+        eyeCenterX: Int,
+        outline: RGBA8,
+        gearDark: RGBA8,
+        gearMid: RGBA8,
+        gearHi: RGBA8
+    ) {
+        func put(_ x: Int, _ y: Int, _ col: RGBA8) {
+            guard x >= 0, x < w, y >= 0, y < h else { return }
+            buf[y * w + x] = col
+        }
+        let lx = anchor.leftX
+        let rx = anchor.rightX
+        let archY = anchor.archY
+        guard lx >= 0, rx < w, lx < rx, archY >= 0, archY < h, anchor.earY >= 0, anchor.earY < h else {
+            return
+        }
+        let cupY0 = anchor.earY - 3
+        let cupY1 = anchor.earY + 3
+        let halfSpan = max(1.0, Double(rx - lx) * 0.5)
+
+        var pts: [(Int, Int)] = []
+        var ptMap: [Int: Int] = [:]
+        for x in lx...rx {
+            let nx = abs(Double(x - eyeCenterX)) / halfSpan
+            let y = Int((Double(archY) + pow(nx, 2.6) * Double(cupY0 - archY)).rounded())
+            pts.append((x, y))
+            ptMap[x] = y
+        }
+
+        // Packed key for 2px-thick continuous headband arch (zero dotted gaps).
+        var band = Set<Int>()
+        func addBand(_ x: Int, _ y: Int) { band.insert(y * 1024 + x) }
+        func inBand(_ x: Int, _ y: Int) -> Bool { band.contains(y * 1024 + x) }
+        for i in 0..<pts.count {
+            let (x, y) = pts[i]
+            addBand(x, y)
+            addBand(x, y + 1)
+            if i > 0 {
+                let py = pts[i - 1].1
+                let lo = min(y, py)
+                let hi = max(y, py)
+                for yy in lo...hi {
+                    addBand(x, yy)
+                    if x > lx { addBand(x - 1, yy) }
+                }
+            }
+        }
+        for key in band {
+            let bx = key % 1024
+            let by = key / 1024
+            for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] where !inBand(bx + dx, by + dy) {
+                put(bx + dx, by + dy, outline)
+            }
+        }
+        for key in band {
+            let bx = key % 1024
+            let by = key / 1024
+            let col: RGBA8
+            if abs(bx - eyeCenterX) <= 5 && by == archY {
+                col = gearHi
+            } else if !inBand(bx, by - 1) {
+                col = gearMid
+            } else {
+                col = gearDark
+            }
+            put(bx, by, col)
+        }
+
+        // Solid triangular cat ears perched flush onto headband shoulders.
+        if style == .catEars {
+            let offset = max(5, (rx - lx) / 2 - 6)
+            let earShape: [(Int, Int)] = [(0, 3), (-1, 2), (-2, 2), (-3, 1), (-4, 0)]
+            for bx in [eyeCenterX - offset, eyeCenterX + offset] {
+                let by = ptMap[bx] ?? archY
+                for (dy, half) in earShape {
+                    let y = by + dy
+                    for dx in (-half)...half {
+                        let x = bx + dx
+                        if dy == -4 || abs(dx) == half {
+                            put(x, y, outline)
+                        } else if (dy == -2 || dy == -1) && abs(dx) < half {
+                            put(x, y, (dx == 0 || dy == -1) ? gearHi : gearMid)
+                        } else {
+                            put(x, y, gearMid)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Rounded outer studio earcups.
+        let cups: [(Bool, Int)] = [(false, max(0, lx - 2)), (true, min(w - 4, rx - 1))]
+        for (isRight, ex0) in cups {
+            for y in (cupY0 - 1)...(cupY1 + 1) {
+                for x in ex0...(ex0 + 3) {
+                    let corner = (y == cupY0 - 1 || y == cupY1 + 1) && (x == ex0 || x == ex0 + 3)
+                    if corner { continue }
+                    let edge = (y == cupY0 - 1 || y == cupY1 + 1 || x == ex0 || x == ex0 + 3)
+                    if edge {
+                        put(x, y, outline)
+                    } else if y == cupY0 {
+                        put(x, y, gearHi)
+                    } else {
+                        put(x, y, ((x == ex0 + 1) != isRight) ? gearMid : gearDark)
+                    }
+                }
+            }
+        }
     }
 
     private func decodedSprite(
@@ -677,7 +949,8 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         w: Int,
         h: Int,
         x: Int,
-        y: Int
+        y: Int,
+        dimIdle: Bool = false
     ) {
         let sw = sprite.w
         let sh = sprite.h
@@ -690,8 +963,16 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
             let dstRow = py * w
             let srcRow = (py - y) * sw
             for px in x0..<x1 {
-                let c = sprite.pixels[srcRow + (px - x)]
+                var c = sprite.pixels[srcRow + (px - x)]
                 if c.a == 0 { continue }
+                if dimIdle {
+                    c = RGBA8(
+                        r: UInt8(Int((Double(c.r) * 0.62 + 28.0 * 0.38).rounded())),
+                        g: UInt8(Int((Double(c.g) * 0.62 + 30.0 * 0.38).rounded())),
+                        b: UInt8(Int((Double(c.b) * 0.62 + 46.0 * 0.38).rounded())),
+                        a: c.a
+                    )
+                }
                 pixels[dstRow + px] = c.a == 255 ? c : c.blended(over: pixels[dstRow + px])
             }
         }
@@ -755,6 +1036,70 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
                 }
             }
             cursorX += first.count + 1
+        }
+    }
+
+    /// Renders one crisp standalone Chibi sprite to CGImage (used by Cover Flow showcase).
+    public static func renderStandaloneChibi(
+        _ chibi: ChibiCharacterData,
+        stateKey: String = "working",
+        dimIdle: Bool = false
+    ) -> CGImage? {
+        guard chibi.isValidGrid else { return nil }
+        var pal: [Character: RGBA8] = [:]
+        for (k, v) in chibi.palette {
+            if let ch = k.first { pal[ch] = RGBA8.parse(hex: v) }
+        }
+        let w = chibi.w
+        let h = chibi.h
+        var pixels = [RGBA8]()
+        pixels.reserveCapacity(w * h)
+        for row in chibi.rows {
+            for ch in row {
+                pixels.append(ch == "." ? .clear : (pal[ch] ?? .clear))
+            }
+        }
+        guard pixels.count == w * h else { return nil }
+        let eyeToken = chibi.eyeToken.first ?? "O"
+        let outline = pal[eyeToken] ?? RGBA8(hex: 0x1a1626)
+        let leftEyeCol = chibi.leftEyeHex.map { RGBA8.parse(hex: $0) } ?? outline
+        let rightEyeCol = chibi.rightEyeHex.map { RGBA8.parse(hex: $0) } ?? outline
+        let rawEyes: [[Int]]
+        switch stateKey {
+        case "waiting": rawEyes = chibi.waitingEyes
+        case "idle": rawEyes = chibi.idleEyes
+        default: rawEyes = chibi.workingEyes
+        }
+        for pt in rawEyes where pt.count == 2 {
+            let ex = pt[0], ey = pt[1]
+            if ex >= 0 && ex < w && ey >= 0 && ey < h {
+                pixels[ey * w + ex] = (stateKey == "idle") ? outline : ((ex < chibi.eyeCenterX) ? leftEyeCol : rightEyeCol)
+            }
+        }
+        if dimIdle {
+            for i in 0..<pixels.count where pixels[i].a == 255 {
+                let c = pixels[i]
+                pixels[i] = RGBA8(
+                    r: UInt8(Int((Double(c.r) * 0.78 + 26.0 * 0.22).rounded())),
+                    g: UInt8(Int((Double(c.g) * 0.78 + 24.0 * 0.22).rounded())),
+                    b: UInt8(Int((Double(c.b) * 0.78 + 40.0 * 0.22).rounded())),
+                    a: 255
+                )
+            }
+        }
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
+        return pixels.withUnsafeMutableBytes { raw -> CGImage? in
+            guard let ctx = CGContext(
+                data: raw.baseAddress,
+                width: w,
+                height: h,
+                bitsPerComponent: 8,
+                bytesPerRow: w * 4,
+                space: colorSpace,
+                bitmapInfo: bitmapInfo.rawValue
+            ) else { return nil }
+            return ctx.makeImage()
         }
     }
 

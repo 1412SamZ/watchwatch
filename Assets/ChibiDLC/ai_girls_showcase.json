@@ -1,0 +1,2492 @@
+{
+  "schemaVersion": 1,
+  "packName": "dlc-ai-girls-showcase",
+  "license": "Local Personal Fanart DLC (NOT for public/commercial redistribution)",
+  "characters": [
+    {
+      "id": "deepseek",
+      "w": 44,
+      "h": 48,
+      "eyeCenterX": 21,
+      "eyeCenterY": 28,
+      "chinY": 35,
+      "crownY": 7,
+      "isDLC": true,
+      "providerHints": [
+        "ds",
+        "deepseek"
+      ],
+      "matchKeywords": [
+        "deepseek",
+        "dafeiyu",
+        "\u5927\u80a5\u9c7c",
+        "whale"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#404780",
+        "B": "#4b5487",
+        "C": "#4d56a0",
+        "D": "#528ed2",
+        "E": "#b9a5b5",
+        "F": "#d6dbec",
+        "G": "#f6f4f4",
+        "H": "#fad6c1"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          17,
+          27
+        ],
+        [
+          17,
+          28
+        ],
+        [
+          17,
+          29
+        ],
+        [
+          25,
+          27
+        ],
+        [
+          25,
+          28
+        ],
+        [
+          25,
+          29
+        ]
+      ],
+      "waitingEyes": [
+        [
+          17,
+          26
+        ],
+        [
+          17,
+          27
+        ],
+        [
+          17,
+          28
+        ],
+        [
+          25,
+          26
+        ],
+        [
+          25,
+          27
+        ],
+        [
+          25,
+          28
+        ]
+      ],
+      "idleEyes": [
+        [
+          16,
+          29
+        ],
+        [
+          17,
+          29
+        ],
+        [
+          18,
+          29
+        ],
+        [
+          24,
+          29
+        ],
+        [
+          25,
+          29
+        ],
+        [
+          26,
+          29
+        ]
+      ],
+      "rows": [
+        "......................OOOO..................",
+        "....................OOCCCCO.................",
+        "....................OCAACCAO................",
+        "....................OOOOOCCO................",
+        "....................OO...OCO................",
+        ".........................OAO................",
+        ".................OOOO.OOOOO.................",
+        ".................OGGGOOGGGO.................",
+        ".............OOOOFGGGOGGGGOOOO..............",
+        "............OAGGOGGGGGGGGGOGGGOO............",
+        "..........OOGGGGGGOOOOOOOGGGGGGFO...........",
+        "..........OGGGGOOOCCCCCCCOOOGGGGO...........",
+        ".........OOGGAOOCCCCCCCCCCCCOOGGOOO.........",
+        "........OGGGOOCCCCCCCCCCCCCBCAOGGGO.........",
+        ".......OGGGOACCCCCCCCCCCCCCBBCBOGGO.........",
+        ".......OGGBOCCCCCCBACCCCCCCCBACOOGOO........",
+        ".......OOGOCCCCCCAACCCCCCCCCCBCCOGGO........",
+        ".......OGOBCCCOCCAACCCCCBCCCCCBCOOGOOO......",
+        ".......OGOCCCOCCCAACCCCCBCCCCCBODDOODDO.....",
+        "......OGOCCCCOCCCOBCCCCCBCCCCCCODDCODDO.....",
+        "......OGOCCCCBCCCOBCCCCCBOCCCCCODDDDDDO.....",
+        ".....OOOOCCCBCCCOHOCCCCCOHOCCCCODDOODDO.....",
+        ".....OBBBCCCBCCCOHOCCCCCOHOOCCCOOOBBOO......",
+        "....OBBBOCCCBCCOHHOOCCCCOHHOACCCCOBBBBO.....",
+        "..OOBBBBOCCCBCOHHHHOOCCOHHHHOOCCCOBBBBBO....",
+        "OOOBBBBBOCCCBOHHHHHHHOOBHHHHHOOCCOOBBBBBOOO.",
+        "OBBBBBBCOCCCOHHHHHHHHHHHHHHHHHOCCOCBBBBBBBO.",
+        "OEFFFFFFOCCCOHHHHHHHHHHHHHHHHHOCCOFFFFFFFOO.",
+        ".OOOFFFFOACCOHHHHHHHHHHHHHHHHHOCCOOFFFFOO...",
+        "....OOOOCOCCOHHHHHHHHHHHHHHHHHOCCOOOOOO.....",
+        "......OACAOCCOHHHHHHHHHHHHHHHOCCOACO........",
+        "......OACCOOOOHHHHHHHHHHHHHHHOOOOCCO........",
+        ".....OOCCCODDOEHHHHHHHHHHHHHHODDOCCOO.......",
+        "....OCCCCCODDDOOHHHHHHHHHHHOODDDOCCCBO......",
+        "...OACCACCCODDDOOOOHHHHHHOOOODDOCCCCCO......",
+        "...OCCOOCCCODDDOOOOOOOOOOOOBODDOCCCOCO......",
+        "....OO.OCCOBDDDOEEEOOHHOOEEOODDCOCCOO.....OO",
+        ".......ODOCDDDOOGGOBBOOBOGGOODDDDOCOBOO.OOBO",
+        "....OOODDODDDOBOGGOBOOOBOGGOBODDDOCOBBBOBBBO",
+        "...OODDDDOODOBBOOGGOGGGOOGOOBBODOODOOBBBBBBO",
+        "...ODDDDDBOOOBBBOGGGGOGGGGOBBBOOOADDOOBBOOO.",
+        "...ODDDDDDOBBBBBOGGGGGGGGGOBBBBBODDDDOBOO...",
+        "...ODDODDDOBBBOOOOGGGOGGGOOOOOBBODDOOOBO....",
+        "...ODDODDDOBBOHHHEOGGGGGOOHHHOOBOODOBBBO....",
+        "....OOOODDOBOHHHHHBOOOOOOHHHHHOBODDOBBBO....",
+        ".......ODDOBOHHHHHBOBBBBOHHHHHOBODOOOOO.....",
+        "........OOOOOOHHHHOOOOOOOHHHHHOOOOOO........",
+        ".............OOOOO.......OOOOO.............."
+      ],
+      "displayName": "DeepSeek \u5a18",
+      "tagline": "\u84dd\u53d1\u9cb8\u8033 \u00b7 \u5973\u4ec6\u88c5"
+    },
+    {
+      "id": "gpt",
+      "displayName": "GPT \u5a18",
+      "tagline": "\u94f6\u767d\u9f99\u89d2 \u00b7 \u9f99\u7ffc",
+      "w": 35,
+      "h": 45,
+      "eyeCenterX": 16,
+      "eyeCenterY": 24,
+      "chinY": 31,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "gpt"
+      ],
+      "matchKeywords": [
+        "gpt",
+        "openai",
+        "codex",
+        "cx"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#8d7b93",
+        "B": "#c1b1cd",
+        "C": "#dbd4d8",
+        "D": "#f4eef5",
+        "E": "#fcf6f4",
+        "F": "#fdd9c3"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          12,
+          23
+        ],
+        [
+          12,
+          24
+        ],
+        [
+          12,
+          25
+        ],
+        [
+          20,
+          23
+        ],
+        [
+          20,
+          24
+        ],
+        [
+          20,
+          25
+        ]
+      ],
+      "waitingEyes": [
+        [
+          12,
+          22
+        ],
+        [
+          12,
+          23
+        ],
+        [
+          12,
+          24
+        ],
+        [
+          20,
+          22
+        ],
+        [
+          20,
+          23
+        ],
+        [
+          20,
+          24
+        ]
+      ],
+      "idleEyes": [
+        [
+          11,
+          25
+        ],
+        [
+          12,
+          25
+        ],
+        [
+          13,
+          25
+        ],
+        [
+          19,
+          25
+        ],
+        [
+          20,
+          25
+        ],
+        [
+          21,
+          25
+        ]
+      ],
+      "rows": [
+        ".................OO................",
+        "................ODDO...............",
+        "........OEO...ODDO......OEO........",
+        ".........OEO..ODD......OEO.........",
+        ".........OEO..ODD......AEO.........",
+        "........OEBO...ODO.....ABEO........",
+        ".......OEEEOOOOODDDDDOOAEEE........",
+        "......OEBDEODDDDDDDDDDDOEEBEO......",
+        ".....OEEEBODDDDBBDDDDDDDOBEEEO.....",
+        ".....OEDEODDDDBDDDDDDDDDDOCDEO.....",
+        "....OEEEEODDBDDDDDDDDDBDDOEEEEO....",
+        "....OBEEODDBDDDBDDDDDDDDDDOEEBO....",
+        "....OBBBODDDDDDBDDDDDDDBDDCBBBO....",
+        ".....OBBDDBDDDBDDDDDDDDDBDDBBO.....",
+        ".....OOODDDDDDCDDDDDBDDDDCADAO.....",
+        "....ODBDDBDDDDDDDDDDBDDDDAEADAO....",
+        "....ODBDDBDDDDDDDDDDBBDDDEBDAEO....",
+        "...ODDBDDDDDBBDDDDDDABDDDBEAEADO...",
+        "...ODBDDDDDDBODDBDDDOOBDDACDADDO...",
+        "..ODDBDDDDDDOFODBDDDOFODBDAADBDO...",
+        "..ODDBDDDDBDFFODDDDDOFODBDBDDBDDO..",
+        ".ODDAODDDDBOFFFODBDOFFAABDBDDOADDO.",
+        "ODDOFODDDCOFFFFFOBBOFFFFODBDDOFODDO",
+        ".OOFFODBDOFFFFFFFFBFFFFFFOBDDOFFOO.",
+        "..OOFODBBFFFFFFFFFFFFFFFFODDDOFOO..",
+        "..ODOODDBFFFFFFFFFFFFFFFFODDDOODO..",
+        ".OADBOBDDAFFFFFFFFFFFFFFFOBDDOBDA..",
+        "ODDBBABDDOFFFFFFFFFFFFFFOBDDDABBDBO",
+        "DDDBBBBDDAAFFFFFFFFFFFFFODDODDABDDD",
+        "ODDBODBODDOFFFFFFFFFFFFODDDBDDDBDDO",
+        ".ODBODBBODDOOOFFFFFFBOODDDOBBDDBDO.",
+        "..OBBDDDBODABBOOOOOOOBADDOBDDDOBO..",
+        "OODDDODDBADABBAOFFFOBBADOBBDDOODDOO",
+        "ODDDAAADBADABBOAAFAAOBADOBBDAOBDDDO",
+        ".ODCOADBBADAODDAADAADDOBDOBDADOBDO.",
+        "..ODDABOADAODDDDACADDDDODCBDDADDO..",
+        ".ODDBABODOODDDDADDDADDDDOBBDDABDD..",
+        ".OCBCAOBOODDBBDDDDDDDBBDDOBDOACBDO.",
+        "ODCCCACBOODDBADDDDDDDABDDOAACACCCDO",
+        "DACCCABCODDOOOBDDDDEBOOODDOBCABCCCD",
+        "DAOOOAOODDOFFFOBBDDBOFFFODDOOAOOOAD",
+        "CO...A.ODOFFFFFOBDDOFFFFFODO.A...OO",
+        ".......ODOFFFFFOBBBOFFFFFODO.......",
+        "........OOOFFFOOOOOOOFFFOOO........",
+        "..........OOOOO.....OOOOO.........."
+      ]
+    },
+    {
+      "id": "claude",
+      "displayName": "Claude \u5a18",
+      "tagline": "\u6696\u6a59\u6ce2\u6d6a \u00b7 \u96cf\u83ca",
+      "w": 35,
+      "h": 43,
+      "eyeCenterX": 17,
+      "eyeCenterY": 21,
+      "chinY": 29,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "claude"
+      ],
+      "matchKeywords": [
+        "claude",
+        "cc"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#703c2d",
+        "B": "#ac4c35",
+        "C": "#c1a597",
+        "D": "#e0754b",
+        "E": "#fdd9c0",
+        "F": "#fdebd6"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          13,
+          20
+        ],
+        [
+          13,
+          21
+        ],
+        [
+          13,
+          22
+        ],
+        [
+          21,
+          20
+        ],
+        [
+          21,
+          21
+        ],
+        [
+          21,
+          22
+        ]
+      ],
+      "waitingEyes": [
+        [
+          13,
+          19
+        ],
+        [
+          13,
+          20
+        ],
+        [
+          13,
+          21
+        ],
+        [
+          21,
+          19
+        ],
+        [
+          21,
+          20
+        ],
+        [
+          21,
+          21
+        ]
+      ],
+      "idleEyes": [
+        [
+          12,
+          22
+        ],
+        [
+          13,
+          22
+        ],
+        [
+          14,
+          22
+        ],
+        [
+          20,
+          22
+        ],
+        [
+          21,
+          22
+        ],
+        [
+          22,
+          22
+        ]
+      ],
+      "rows": [
+        "..............OOOOOOOO.............",
+        "...........OOODDDDDDDDOO...........",
+        "..........OODDDDDDDDDDDDOO.........",
+        ".........ODDDDDDDDDDDDDDDDO........",
+        "........ODDDDDDAADDDDDDDDDDO.......",
+        ".......ODDDDDAADDDDDDDDDDDDDO......",
+        "......ODDDDDADDDDDDDDADDDDDDDO.....",
+        "......ODDDDADDDDDDDDDDADDDBDDO.....",
+        ".....ODDDDADDDDDDDDDDDDADDDOODO....",
+        ".....ODDDADDDDADDDDDDDDDBDDFFOO....",
+        "....ODDDDADDDDADDDDDBDDDDOOFFFFO...",
+        "....ODDDADDDDDADDDDDADDDOOFDDFOO...",
+        "...ODDDDADDDDAADDDDDADDDOFDDDDFFO..",
+        "...ODDDADDDDDODDDDDOODDDOOFDDFOOO..",
+        "...ODDDADDDDOODDDDDOEODDDOFFFFOO...",
+        "...ODDDADDDAOODDDDDOEOODDDAOAOAO...",
+        "...ODDADDDDOEODBDDAOEEOODDBOOAAAO..",
+        "..ODDDADDDOEEOOBDDOEEEEOODDBOAOAAO.",
+        "..ODDADDDOEEEEEOEOEEEEEEOODDOAOOOO.",
+        ".ODDDADDOOEEEEEEEEEEEEEEEODDOAOBO..",
+        ".ODDDBOODOEEEEEEEEEEEEEEEODOOABDDO.",
+        ".ODDBOEODOEEEEEEEEEEEEEEEODOEOBDDO.",
+        "..ODBOEODOEEEEEEEEEEEEEEEODOEOBDDO.",
+        "..ODDOEODOOEEEEEEEEEEEEEOODOEOBDO..",
+        ".ODDDBOODDOEEEEEEEEEEEEEODDOOBDDO..",
+        "ODDDDBBODDOEEEEEEEEEEEEEODDOBBDDDO.",
+        "ODDDBBBDDDOEEEEEEEEEEEEEODDDBBBDDOO",
+        "ODBBBBDDDDBOOEEEEEEEEEOOADDDDABBDDO",
+        ".OBBAADDDABBOOOEEEEECOOBBADDDDABDDO",
+        ".OOBAADDABBBBBOOOOOOOBBBBBADDDABBO.",
+        "..OBAADDAABBOOOEEEEEOOOABBADDAABO..",
+        "..OBBAADDABOFFFOEOEOOFFOBADDDABOO..",
+        "...OBAODDAODOFFFDDDOFFODOADDAOAO...",
+        "...OO..ODOODDOOODDDOOODDOODOO.O....",
+        "........OFFBDDFFOOOFFFDOFFOO.......",
+        ".......OFFCFOFFCAOAOFFOFCFFOO......",
+        ".......OFCCFCFFOAOAAFFCFCCFOO......",
+        "......OFFCCFCCFOAOAAFCCFCCFFO......",
+        "......OFCOOOOOCFFOFFCOOOOOCFO......",
+        ".....OFFOEEEEEOFFFFFOEEEEEOFFO.....",
+        ".....OFFOEEEEEOFFFFFOEEEEEOFFO.....",
+        "......OOOEEEEOOOOOOOOOEEEEOOO......",
+        ".........OOOOO.......OOOOO........."
+      ]
+    },
+    {
+      "id": "grok",
+      "displayName": "Grok \u5a18",
+      "tagline": "\u91d1\u53d1\u53cc\u5377 \u00b7 \u5c0f\u7687\u51a0",
+      "w": 38,
+      "h": 41,
+      "eyeCenterX": 18,
+      "eyeCenterY": 22,
+      "chinY": 29,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "grok"
+      ],
+      "matchKeywords": [
+        "grok",
+        "xai"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#382f39",
+        "B": "#4b404d",
+        "C": "#996e4b",
+        "D": "#c69262",
+        "E": "#e2b488",
+        "F": "#fcd29c",
+        "G": "#fdd9c1"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          15,
+          21
+        ],
+        [
+          15,
+          22
+        ],
+        [
+          15,
+          23
+        ],
+        [
+          21,
+          21
+        ],
+        [
+          21,
+          22
+        ],
+        [
+          21,
+          23
+        ]
+      ],
+      "waitingEyes": [
+        [
+          15,
+          20
+        ],
+        [
+          15,
+          21
+        ],
+        [
+          15,
+          22
+        ],
+        [
+          21,
+          20
+        ],
+        [
+          21,
+          21
+        ],
+        [
+          21,
+          22
+        ]
+      ],
+      "idleEyes": [
+        [
+          14,
+          23
+        ],
+        [
+          15,
+          23
+        ],
+        [
+          16,
+          23
+        ],
+        [
+          20,
+          23
+        ],
+        [
+          21,
+          23
+        ],
+        [
+          22,
+          23
+        ]
+      ],
+      "rows": [
+        "..................OOO.................",
+        ".................ODDO.................",
+        "..............OCOOOOOOCO..............",
+        "..............ODDODDOODO..............",
+        ".......OOO.OOO.ODDDDDDO..OO..OO.......",
+        "......OBBBOBBO.OOOOOOOO..BBOOBBO......",
+        "......OBBBOBBOOOFFFFFFOOOBBBOBBO......",
+        "......OBOOBBOOFFFFFFFFFFOOBBOOBO......",
+        ".......OOOBOFFFDDFFFFDDFFFOBOOO.......",
+        "...OO..OBOOFFFDDFFFFFFDDFFFOOOO..OO...",
+        ".OBBOOOOBODFFEDFFFFFFFFDDFFEOOOOOOBBO.",
+        "OBBBBBOBBODFFDFFFDFFFFFFDFFDOBBOBBBBBO",
+        "OBOOBBOBBOFFDFFFDFFFFFFFFDFFOBBOBBBOBO",
+        "OO.OBOOBBOFDFFFFDFFFDFFFFEFFOBBOOBO.OO",
+        "O...OFOBBOFDFFFDDFFFDDFFFFEFOBBOFO...O",
+        "...OFFOOOFFDFFFDDFFFDDFFFFDFFOOOFFO...",
+        "...OFFFOFFDFFFFODFFFDODFFFDFFDOFFFO...",
+        "..OFFFDOFDDFFFOGODFFDODDFFFDDDODEFFO..",
+        "..OFFDDODDFFFDOGODFFDOODDFFFDFODDFFO..",
+        "..OFFDDOFDFFDOGGGODFOGGOODDFDFODDFFO..",
+        "..OFDEFODDFOOGGGGGODOGGGGOOFDDOFFDFO..",
+        "..ODDFOFFDFOGGGGGGOGGGGGGGOFDFFOFDDO..",
+        "...ODFOFFFDOGGGGGGGGGGGGGGODFFFOFDO...",
+        "...OFFOFFCFOGGGGGGGGGGGGGGOFCFFOFFO...",
+        "..OFFFOOFCFOGGGGGGGGGGGGGGOFCFOOFFFO..",
+        ".OFFDFDOFCFOOGGGGGGGGGGGGOOFCFODFDFFO.",
+        "OFFDDFDDOCFFOGGGGGGGGGGGGOFFCODDFDDFFO",
+        "OFDDFFDO.OFFOOGGGGGGGGGGOOFFO.ODFFDDFO",
+        "OFDFFEO...OFOOOOGGGGGGOOOOFEO..OEFFDFO",
+        ".ODFDDFO..OOOCCBOOOOOOOCCOOO..OFDDFDO.",
+        "..ODDDFFO..OOOCCOGGGGOCCOOO..OFFDDDO..",
+        "..OOODFFO....OOCOOGGEOCOO....OFFDOOOO.",
+        ".OAFFDFFO...OBOOCODDOCOOBOO..OFFDFFFO.",
+        "..ODDDCO..OOBBOBOODDOOBOBBAO..OCDDDO..",
+        "...OOO....OBBOADDAOOADDDOBBO....OOO...",
+        ".........OOOBODAADAADAAAOBOOO.........",
+        ".........OBBOOOOAADAAAAOOOOBO.........",
+        "........OBBOGGGOAAAAAAOGGGOBBO........",
+        "........OBOGGGGGOAAAAOGGGGGOBO........",
+        "........OBOGGGGGOAAAAOGGGGGOBO........",
+        ".........OOOGGGOOOOOOOOGGGOOO........."
+      ]
+    },
+    {
+      "id": "gemini",
+      "displayName": "Gemini \u5a18",
+      "tagline": "\u84dd\u7d2b\u732b\u8033 \u00b7 \u5f02\u8272\u77b3",
+      "w": 43,
+      "h": 48,
+      "eyeCenterX": 20,
+      "eyeCenterY": 26,
+      "chinY": 34,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "gemini"
+      ],
+      "matchKeywords": [
+        "gemini",
+        "antigravity",
+        "ag"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#423269",
+        "B": "#7b7fe4",
+        "C": "#7f83eb",
+        "D": "#8867c5",
+        "E": "#926ce6",
+        "F": "#ab6feb",
+        "G": "#e3c2e5",
+        "H": "#e692f1",
+        "I": "#f3e7f7",
+        "J": "#fdd9c3"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          15,
+          25
+        ],
+        [
+          15,
+          26
+        ],
+        [
+          15,
+          27
+        ],
+        [
+          25,
+          25
+        ],
+        [
+          25,
+          26
+        ],
+        [
+          25,
+          27
+        ]
+      ],
+      "waitingEyes": [
+        [
+          15,
+          24
+        ],
+        [
+          15,
+          25
+        ],
+        [
+          15,
+          26
+        ],
+        [
+          25,
+          24
+        ],
+        [
+          25,
+          25
+        ],
+        [
+          25,
+          26
+        ]
+      ],
+      "idleEyes": [
+        [
+          14,
+          27
+        ],
+        [
+          15,
+          27
+        ],
+        [
+          16,
+          27
+        ],
+        [
+          24,
+          27
+        ],
+        [
+          25,
+          27
+        ],
+        [
+          26,
+          27
+        ]
+      ],
+      "rows": [
+        ".......OOO......................OOOO.......",
+        "......OCCCBBOO...............OOBBCCAO......",
+        "......OCCCCCCOO...OOOOOOOO..OOCCCCCCO......",
+        "......OCGGCCCCOOOOCCCCBCCOOOOCCCCGGCO......",
+        "......OCGGGCCCOCCCCCCCCCCCCCOCCCGGGCO......",
+        "......OCGGGGBOOCCCCCCCCCCCCCOOBGGGGCO......",
+        "......OCGGGODCCCCBBBBBBBBBCCCCBOGGGCO......",
+        "......OCGGOBCCCCCACCCCCCCACCCCCBOGGCO......",
+        "......OCCOCCCCBACCCCCCCCCCCABCCCCOCCO......",
+        "......OOOOCCCACCCCCCCCCCCCCCCACCCOOOO......",
+        ".......OACCCACCCCCCCCCCCCCCCCCACCCOO.......",
+        "......OBCCCACCCCCCACCCCCCCCCCCCCCCCOO......",
+        "......OBCCAACCCCCADCCCCCCCCCCCCACCCOO......",
+        ".....OOCCDACCCCCCACCCCCCCCCCCCCOACCCO......",
+        ".....ODCCDACCCCCCACCCCCCAECCCCOGACCCOO.....",
+        ".....OCCBACCCCCCEACEECCCAEEECOCGOACCCO.....",
+        ".....OCCCCCCCEEEEAEEEEEEAEEEOCCGGOOCCO.....",
+        "....OOECACCEAEEEOOEEEEEEAAEODCCCCCOEEO.....",
+        "....OEEEAEEEAEEEOJOEEEEEOOEEDOOCODAEEEO....",
+        "....OEEEAEEEAEEOOJOEEEEEOJOEEEOCEEAEEEO....",
+        "....OEEEAEEEAEEOJJOEEEEEOJOEEEEOEEAEEEO....",
+        "...OOEEAAEEEAEOOJJOOEEEOOJJOEEEEEEAAEEOO...",
+        "..OOEEEAEEEEAOOJJJJOOEEOJJJJOEEEEEEAEEEOO..",
+        "..OEEEEAEEEEOOJJJJJJOOOOJJJJJOEEEEEAEEEEO..",
+        "..OEEEAAEEEOOJJJJJJJJJJJJJJJJJODEEEAAEEEO..",
+        "..OEEAEOOOEOJJJJJJJJJJJJJJJJJJJEEOOAEAEEO..",
+        "..OEEEAGJAJOJJJJJJJJJJJJJJJJJJJEJOJDEEEEO..",
+        "...OEEOJJAJOJJJJJJJJJJJJJJJJJJJEJOJJEEEO...",
+        "...OOEOJJAJOJJJJJJJJJJJJJJJJJJOEEOJJEEOO...",
+        "....OEEOOAEEOJJJJJJJJJJJJJJJJJOEEOOAEEO....",
+        "...OOEEEAOEEOJJJJJJJJJJJJJJJJJOEEOAEEEOO...",
+        ".OOOEEEEAAEEEOJJJJJJJJJJJJJJJOEEEAAEEEEOOO.",
+        "OOEEEEEAAAFFFOOOJJJJJJJJJJJOOOFFFAADEEEEEOO",
+        "OHHEEAAADDFFFAEOOOJJJJJJJOOOEAFFFDAAAAEEHHO",
+        "OHHEEAAAFFFFAAEEEOOOOOOOOAFFFAAFFFFAAAEEHHO",
+        ".OHHHAAFFFAAAFFOOOOJJJJJOOOOFFAAFFFFAAHHHO.",
+        ".OOHHHAFFFAFFFOOAAAOJJJOAAAOOFFAFFFFAHHHO..",
+        "..OHHHAHHHAFFOOAAAAAOOOAAAAOOOFAHHHHAHHHO..",
+        ".OOHHHAHHHHAFOIDAAAAOGOAAAAIIOFAHHHHAHHHOO.",
+        ".HHHHHAAHHHHOOIIOOAAAGOAAOOIIOOHHHHAAHHHHO.",
+        ".OHHHOAAHHHOOIIIIGOOCOCOOIIIIIOOHHHAAOHHHO.",
+        "..OOO.OOHHHOIIICGICCCCCCCIGCIIIOHHHO..OOO..",
+        "......OHHHOGIIOOOOCCCCCCCOOOOIIGOHHD.......",
+        ".......OOOOIIOJJJOOCCCCCOOJJJOIIOOO........",
+        ".........OIIOJJJJJOOCCCODJJJJJOIIO.........",
+        ".........OIIOJJJJJOOCCCODJJJJJOIIO.........",
+        "..........OOOOJJJJOOOOOOOJJJJOOOO..........",
+        ".............OOOOO......OOOOOO............."
+      ],
+      "leftEyeHex": "#5ca8f2",
+      "rightEyeHex": "#c47fe8"
+    },
+    {
+      "id": "kimi",
+      "displayName": "Kimi \u5a18",
+      "tagline": "\u94f6\u7d2b\u5973\u4ec6 \u00b7 \u5f69\u8679\u5361",
+      "w": 42,
+      "h": 48,
+      "eyeCenterX": 19,
+      "eyeCenterY": 25,
+      "chinY": 33,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "kimi"
+      ],
+      "matchKeywords": [
+        "kimi",
+        "moonshot"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#3f3a65",
+        "B": "#a79cbe",
+        "C": "#baa8be",
+        "D": "#e6ddea",
+        "E": "#eae1ee",
+        "F": "#f0ebf1",
+        "G": "#fddec9",
+        "H": "#fdf7fb"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          15,
+          24
+        ],
+        [
+          15,
+          25
+        ],
+        [
+          15,
+          26
+        ],
+        [
+          23,
+          24
+        ],
+        [
+          23,
+          25
+        ],
+        [
+          23,
+          26
+        ]
+      ],
+      "waitingEyes": [
+        [
+          15,
+          23
+        ],
+        [
+          15,
+          24
+        ],
+        [
+          15,
+          25
+        ],
+        [
+          23,
+          23
+        ],
+        [
+          23,
+          24
+        ],
+        [
+          23,
+          25
+        ]
+      ],
+      "idleEyes": [
+        [
+          14,
+          26
+        ],
+        [
+          15,
+          26
+        ],
+        [
+          16,
+          26
+        ],
+        [
+          22,
+          26
+        ],
+        [
+          23,
+          26
+        ],
+        [
+          24,
+          26
+        ]
+      ],
+      "rows": [
+        "...................OOOO...................",
+        "..............OOOOOHHHCOOOO...............",
+        ".............OFHHOOHHHHOHHHO..............",
+        "...........OOOHHHHBHHHHBHHHHO.............",
+        "..........OOOOHHHHBHHHHBHHHHOOO...........",
+        "........OOOHHBHHOOOOOOOOFHHBHHFO..........",
+        "........OCHHHBAOOEEEEEEEOOOBHHHHO.........",
+        ".......OOCHHOOOEEEEEEEEEEEOOOHHHOO........",
+        "......OHHBDBOEEEEEEEEEEEEEEEOHHBHHO.......",
+        "......OHHHBOEEEEEBBEEEEEEEEEEOAHHHO.......",
+        ".....OHHHHOEEEEEBDEEEEEEBEEEEEOHHHOO......",
+        ".....OHHOOEEEEEBEEEEEEEEEBBEEEEOOOOBO.....",
+        ".....OBAODEEEDBEEEEEEEEEEEDBEEEOCCCGO.....",
+        "......OOEEEEDBEEEEEEEEEEEEEBEEOOGGGGO.....",
+        "......OOEEEDBEEEBEEEEEBBEEEBBEOHBBBOOO....",
+        "......OEEECBEEEEBEEEEEBBEEEEBOOOOOOAAO....",
+        "......OEEECBEEEEBEEEEEBOEEEEBOAAOOAAAO....",
+        ".....OEEEBBEEEEOOEEEEEBOEEEEDOAAAOAAAO....",
+        ".....OEEEBBEEEEOOEEEEEBOOEEEEOAAOOOOO.....",
+        ".....OEEBBEEEEOAOEEEEEBOAEEEEEOOOAOAO.....",
+        "....OEEEBBEEEEOAGOEEEBEOGOEEEEEOAAOAO.....",
+        "....OEEEBBEBEDOGGOEEEOOOGGOOEEOAAAOAAO....",
+        "....OEEBBBEBDOGGGGOEEOGGGGGOODOAAOOAAO....",
+        "....OEBBOOEBOGGGGGGOGOGGGGGGOEOAOODAOO....",
+        "...OAEBBOOEOGGGGGGGGGGGGGGGGOEEOODDOO.....",
+        "...OBEBAOOEOGGGGGGGGGGGGGGGGOEEOGOEEO.....",
+        "...OBEBOGOEOGGGGGGGGGGGGGGGGOEEOGOEEO.....",
+        "....OEBOGOEOGGGGGGGGGGGGGGGGOEEOGOEDO.....",
+        ".....OEBOOEEOGGGGGGGGGGGGGGGOEEOODEDO.....",
+        ".....OEEBOEEOGGGGGGGGGGGGGGGOEEOBEEO......",
+        "...OODEEBOOEOOGGGGGGGGGGGGGOEEOBBEEAOO....",
+        "..OEEEEEBEEOEBOGGGGGGGGGGAODEOOBBEEEEEO...",
+        ".OEEEEEBBEEOEBBOOAGGGGGAOOBEEOBBBBEEEEEO..",
+        "OOEEEBBBBEBOEBBBBOOOOOOOBBBEOBEEBBEEEEEO..",
+        "OOEEBBBEEEOEEBOOOOGGGGGOOOOEDOEEEBBBDEEO..",
+        "OOEEBBEEEOEEDODDHHOGGGOHHEEOEEODEEBBBEEO..",
+        ".OOEBBEEOEEOOOHHAAAAOAAOFHHOEEEOEEBBBEO...",
+        "..OEEBEEOEOAAOOHOAAAOAAACHOOOOEOEEBBEAO...",
+        ".OEEEBBEDOAAAOHHHOOOHOOOHHDAAAODEEBEEOOO..",
+        "OEEEBBBCEOAAAAOHHHOOHOOHHHOAAAOOEBEEEEEAOO",
+        "OEEBBBBBEOAAAAOHHHOOHOOHHFOAAAOOEBBEEEEEOO",
+        "OEEBBBBBOAAAAAOOBHBHHFBHOOOAAAAAOBBBBEEEOO",
+        ".OEBBOBBOAAOBBBBOHHHHHHHOBBBOOAAOBBBBEEOO.",
+        "..OBBOBOAAOOGGGGOOHHAHHOOGGGGOOAABBBODOO..",
+        "...OOBBOAAOGGGGGGOAAAAAOGGGGGGOAABBOOO....",
+        "....OOOOAAOGGGGGGOOOOOOOGGGGGGOAOOO.......",
+        "........OOOOGGGGO......OOGGGGOOOO.........",
+        "...........OOOOOO.......OOOOOO............"
+      ]
+    },
+    {
+      "id": "glm",
+      "displayName": "GLM \u5a18",
+      "tagline": "\u9ed1\u53d1\u72d0\u8033 \u00b7 \u54e5\u7279\u5973\u4ec6",
+      "w": 42,
+      "h": 49,
+      "eyeCenterX": 19,
+      "eyeCenterY": 28,
+      "chinY": 36,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "glm"
+      ],
+      "matchKeywords": [
+        "glm",
+        "zhipu",
+        "chatglm"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#3d3548",
+        "B": "#484055",
+        "C": "#59516c",
+        "D": "#bfb9c2",
+        "E": "#f7f2f5",
+        "F": "#fae9d6",
+        "G": "#fcdac0"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          15,
+          27
+        ],
+        [
+          15,
+          28
+        ],
+        [
+          15,
+          29
+        ],
+        [
+          23,
+          27
+        ],
+        [
+          23,
+          28
+        ],
+        [
+          23,
+          29
+        ]
+      ],
+      "waitingEyes": [
+        [
+          15,
+          26
+        ],
+        [
+          15,
+          27
+        ],
+        [
+          15,
+          28
+        ],
+        [
+          23,
+          26
+        ],
+        [
+          23,
+          27
+        ],
+        [
+          23,
+          28
+        ]
+      ],
+      "idleEyes": [
+        [
+          14,
+          29
+        ],
+        [
+          15,
+          29
+        ],
+        [
+          16,
+          29
+        ],
+        [
+          22,
+          29
+        ],
+        [
+          23,
+          29
+        ],
+        [
+          24,
+          29
+        ]
+      ],
+      "rows": [
+        "OAOO................................OAAO..",
+        "OCCBOOOO.........................OOOOCCO..",
+        ".OCCCCCOOOO......OOOOOO......OOOOOCCCCO...",
+        ".OAOCCCCCCOOO.OOOOEEEEOOOO.OOOCCCCCCOAO...",
+        ".OAOOCCCCCCCOOOEEEEEEEEOEOOOCCCCCCCOOAA...",
+        ".OAAOOCCCCCOOEEEEEEEEEEEEEEOOCCCCCCOAAA...",
+        ".OAAFOOCCCOOEEEEEDEEEEDEEEEEOOCCCOOFAAA...",
+        ".OAAFFOOCOOEEDEOOOOOOOOOOEDEEOOCOOFFAAO...",
+        ".OAAAFFOOOEEEOOOOOFEEEOOOOOEEEOOOFFFAAO...",
+        ".OAFFFFFOEEEOOEEEEFEEEDEEEOOEEEOFFFFFAO...",
+        ".OOAFFFOOOEOEEEEEEEOOEEEEEEEOEOOOFFFAOO...",
+        "..OAFFFOEEOEEOOOOOAAAAOOOOOEEOEEOOFFAO....",
+        "..OOAFOEEEEEOOAAAAAAAAAAAAOOEEEEEOFAOO....",
+        "...OAOOOEEOOOAAAAAAAAAAAAAAOOOEEOOOAO.....",
+        "....OOEEOOOAAAAAAOAAAAAAAAAAAOOOOEOOO.....",
+        "....OEEEOCCAAAAAOAAAAAAAAAAAACCODEEO......",
+        "...OOEEOCCAAAAAAOAAAAAAAAAAAAACCODEOO.....",
+        "..OEEOOOCCAAAAAAOAAAAAAOAAAAAACCOOOEEO....",
+        "..OEEEOCCAAAAAAAOAAAAAAOAAAAAAACCOEEEO....",
+        "...OEEOCCAAAAAAOOAAAAAAOAAAAAAACCOEEO.....",
+        "..OOOOOCAAAOAAAOOAAAAAAOOAAAAOAACAOOCO....",
+        ".OCCOBOCAAAOAAAOGOAAAAAOGOAAAOAACAOOCCO...",
+        "OCCOOCOAAAAOAAOOGOAAAAAOGOAAAAOAAAOCOCCO..",
+        "OCCOACOAAAAOAAOGGOAAAAAOGGOAAAOAAAOCOCCO..",
+        ".OOOCCOAOAAOAOAGGGOAAAOOGGOOAAOAAAOCOOO...",
+        "..OOCCOAOAAOOOGGGGOOAAOGGGGGOAOAAAOCOB....",
+        ".OCOCCOAOAAOOGGGGGGOGOGGGGGGOOOAAAOCOCO...",
+        ".CCOOOAAOAOOGGGGGGGGGGGGGGGGGOOAAAOOOCCO..",
+        ".CCOCOAAOAOOGGGGGGGGGGGGGGGGGOOAAAOCOCCO..",
+        ".OOOCOAAOAOOGGGGGGGGGGGGGGGGGOAAAAOCOOOO..",
+        "..OCCOAAOAOOGGGGGGGGGGGGGGGGGOAAAOOCCO....",
+        "..OCCOAAOAAOCGGGGGGGGGGGGGGGOOAAAOOCCO....",
+        "..OCCOAAOAAACGGGGGGGGGGGGGGGOAAAAOOCCO....",
+        "...OCOAAOAAAOGGGGGGGGGGGGGGGOAAAAOOCO.....",
+        "...OOOOAOAAAOOOGGGGGGGGGGGOOOAAAOOOOO.....",
+        "....OAOOOAAAOOOOOGGGGGGOOOOOAAAAOOAO.OO...",
+        "....OAAOOOAAOOOOOOOOOOOOAAAOAAAOOOAOOFO...",
+        "....OAAOOOOOOOOOOOGGGGGOAAOOAAOOOOAOOFFO..",
+        "....OAAOOOOOEEOOOOOOGOOOOOEEOOOOOAOFFFFOO.",
+        "....OAOOOOOEEEEOOCCAOCCOOEEEEOOOOOFFFFFFO.",
+        "...OOAOOOOBOOEOEOCCOOOCOEOEOOBOOOFFFFFFFO.",
+        "...OAAOOOBBBODOEOOOOOBOOEOCOBBBOFAAFAFFFFO",
+        "...OAAOOOBBBBOOEEOBOOCOEEOOABBBOAAAAAFFFFO",
+        "..OAAOOOBBOOOODDEOOEEOODOOOOOBBOAAAAADAFOO",
+        "..OAAOOOOOOGGGODDEEEEEDCOGGGOOOOOAAAAAAFO.",
+        "..OAAOOCCOGGGGGOOEECEEOOGGGGGOBBOAAAAAAOO.",
+        "..OOAOOBBOGGGGGOAOOOOOAOGGGGGOBBOAAAAAAO..",
+        "...OOAOBCOGGGGGOAAAAAAAOGGGGGOBBOAAAAOOO..",
+        "....OOOOOOOBAAOOOOOOOOOOOBBAOOOOOOOOOO...."
+      ]
+    },
+    {
+      "id": "qwen",
+      "displayName": "Qwen \u5a18",
+      "tagline": "\u96fe\u7d2b\u8d1d\u96f7 \u00b7 \u4e2d\u5f0f\u76d8\u6263",
+      "w": 35,
+      "h": 41,
+      "eyeCenterX": 17,
+      "eyeCenterY": 21,
+      "chinY": 28,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "qwen"
+      ],
+      "matchKeywords": [
+        "qwen",
+        "tongyi"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#433b6d",
+        "B": "#534889",
+        "C": "#776fb7",
+        "D": "#8881c8",
+        "E": "#b3afef",
+        "F": "#cbceda",
+        "G": "#fcefe9",
+        "H": "#fddbc5"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          14,
+          20
+        ],
+        [
+          14,
+          21
+        ],
+        [
+          14,
+          22
+        ],
+        [
+          20,
+          20
+        ],
+        [
+          20,
+          21
+        ],
+        [
+          20,
+          22
+        ]
+      ],
+      "waitingEyes": [
+        [
+          14,
+          19
+        ],
+        [
+          14,
+          20
+        ],
+        [
+          14,
+          21
+        ],
+        [
+          20,
+          19
+        ],
+        [
+          20,
+          20
+        ],
+        [
+          20,
+          21
+        ]
+      ],
+      "idleEyes": [
+        [
+          13,
+          22
+        ],
+        [
+          14,
+          22
+        ],
+        [
+          15,
+          22
+        ],
+        [
+          19,
+          22
+        ],
+        [
+          20,
+          22
+        ],
+        [
+          21,
+          22
+        ]
+      ],
+      "rows": [
+        "...........OOAAAAO.................",
+        ".........OOBBBBBBBOO...............",
+        ".......OBBBBBBBBBBOGO..............",
+        ".......OBBBBBBBBBOGGO..............",
+        "......OBBBBBBBBOOGGOOOO............",
+        ".....OBBBBBBBBODGGAOEEEO...........",
+        "....OOEOBBBBOFGGOOEEEEEEEO.........",
+        "....OFFFOBBGGGGOOEEEEEEEEEO........",
+        "...OFCGCFOOGGOOEEEEECEEEEEEO.......",
+        "...OFFDFFOGOEEEEEEEEEECEEEEE.......",
+        "...GOFFFOOOEEEEEEEEEEEECEEEEO......",
+        "...OGOOOEEEEEEECEEEEEEEEEEEEO......",
+        "....AOOEEECEEEECEEEEEEEECEEEDO.....",
+        "...OGOAEECEEEECEEEEEOEEEEEEEEO.....",
+        "..OGGOAEECEEEECEEEEEOEEEECEEEOO....",
+        "..OGOFOEECEEEOOEEEEOOOEEECEEEEO....",
+        "...OOFAEECEEOOOEEEEOHOOEEDCEEEO....",
+        "...OOFAECEECOHODCEEOHHOOEECEEEOO...",
+        "..OFOOAEDEEOHHHOCEOOHHHOEEECEEEO...",
+        "..OOOEEEEEOHHHHOCOOHHHHHOEEEECEO...",
+        "...OEEOEEOHHHHHHHHHHHHHHHOCCOEEOO..",
+        "...OEEOCEOHHHHHHHHHHHHHHHOEOOCEEO..",
+        "..OEEOOECOHHHHHHHHHHHHHHHOEEOCEEO..",
+        "..OEEBEEEOHHHHHHHHHHHHHHHOEEOCEO...",
+        "...EEAEOEOOHHHHHHHHHHHHHOOEOEEO....",
+        "...OCAEECEOHHHHHHHHHHHHHOEEOEEO....",
+        "....OAEEOOOOHHHHHHHHHHHFOEOEEEOO...",
+        "...OOEECCOEOOHHHHHHHHHOOEEOEEEEOO..",
+        ".OOEEECCCOEEDOOOOOOOOOCOEOCCCEEEEO.",
+        "OEEEEECCOEEBDDDOHHHHODDOEEOCCCEEEEO",
+        "OEEECCCOEEOODDOFOHOOODDDOEEOCCEEEEO",
+        ".OEECCOEEOOAOCCFFOAFCCCODEEEOCCEEO.",
+        "..OEECOEEOCOFFFFGAGGFFFFOEEECCEEO..",
+        "...EECCOEEOOBFFGGAAGGFFOOEDOCDEEO..",
+        "O.OEECCCOOBBBOGGGAGGGGOBBOOCCDEEO.O",
+        "OOEEECCDOBBBBBBGGAAGGOBBBBOCCCEEEEE",
+        ".EEECCCOBBBOOOOGGAGGOOOOOBBOCCCDEEO",
+        ".OCCCODOBAFHHHHOGAAGBHHHHOBOCCACCO.",
+        "..OO.ODOBAHHHHHOGAGGHHHHHOBODDOOO..",
+        "......OOOOOHHHOOOOOOOHHHOOOOOO.....",
+        "..........OOOOO.....OOOOO.........."
+      ]
+    },
+    {
+      "id": "seed",
+      "displayName": "Seed \u5a18",
+      "tagline": "\u4fa7\u9a6c\u5c3e \u00b7 \u79d1\u6280\u5de5\u724c",
+      "w": 38,
+      "h": 40,
+      "eyeCenterX": 15,
+      "eyeCenterY": 19,
+      "chinY": 27,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "seed"
+      ],
+      "matchKeywords": [
+        "seed",
+        "bytedance"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#493482",
+        "B": "#56d2dd",
+        "C": "#826cd9",
+        "D": "#9dcbe5",
+        "E": "#a877fa",
+        "F": "#bea1b2",
+        "G": "#f1f0fb",
+        "H": "#fdd8bf"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          11,
+          18
+        ],
+        [
+          11,
+          19
+        ],
+        [
+          11,
+          20
+        ],
+        [
+          19,
+          18
+        ],
+        [
+          19,
+          19
+        ],
+        [
+          19,
+          20
+        ]
+      ],
+      "waitingEyes": [
+        [
+          11,
+          17
+        ],
+        [
+          11,
+          18
+        ],
+        [
+          11,
+          19
+        ],
+        [
+          19,
+          17
+        ],
+        [
+          19,
+          18
+        ],
+        [
+          19,
+          19
+        ]
+      ],
+      "idleEyes": [
+        [
+          10,
+          20
+        ],
+        [
+          11,
+          20
+        ],
+        [
+          12,
+          20
+        ],
+        [
+          18,
+          20
+        ],
+        [
+          19,
+          20
+        ],
+        [
+          20,
+          20
+        ]
+      ],
+      "rows": [
+        "............OOOOOOOOO.................",
+        ".........OOOOEEEEEEEOOO.OECOOAAO......",
+        ".......OOOEEEEEEEEEEEEEOEEEOBBBBO.....",
+        "......OEEEEEAAEEEEEAAEEEEEOBBOOBO.....",
+        ".....OOEEEAAEEEEEEEEEACEOOBBOOOOO.....",
+        "....OAEEEAEEEEEEEEEEEECCEOBBOEEOO.....",
+        "....OEEEEAEEEEEEEEEEEEEAEEBBOEEEOO....",
+        "...OEEEEAEEEEEEEEEEEEEEEAEOBOOEEEO....",
+        "..OEEEEAEEEEEAEEEEEAEEEEEAOBBOAEEEO...",
+        "..OEEEEAEEEEEAEEEEEAEEEEEAEEOECCEEO...",
+        ".OOEEECCEEEEAAEEEECAEEEEEAEEOEEAEEO...",
+        ".OEEEEAEEEEEOAEEEEAAEEEEECCEOEEAEEO...",
+        ".OEEEEAEEECOOOEEEEOOEEEEEEAEOEEAEEO...",
+        "OEEAAEEEEECHHOEEEEOHOEEEEEAEEOEAEO....",
+        "OEECAEEEEEOHHOEEEEOHOOEEEEEAEOEEEO....",
+        "OEEAEBEEEEAHHHOEEEOHHOOEEEEAEOEEEAO...",
+        "OEAAEBEEEOHHHHOOEEOHHHFOEEEAEOEEAEO..O",
+        "OBOOEBEEOHHHHHHOOEOHHHHHOEEBOEEEAEEOOO",
+        "OBOOEBBOHHHHHHHHHHHHHHHHOEDBOEEEAEEECO",
+        "OBOOABBOHHHHHHHHHHHHHHHHOBBBOEEEECOOO.",
+        ".OBBOBBOHHHHHHHHHHHHHHHHOBBBOAEEEEO...",
+        ".OBBOABOHHHHHHHHHHHHHHHHOBBOOEACEEEO..",
+        ".OBBOOBBOHHHHHHHHHHHHHHOBBBOEEEAEEEOO.",
+        "..OBOOBBOHHHHHHHHHHHHHHOBBOOEEEEAEEEO.",
+        "...OAOOBBOHHHHHHHHHHHHHOBOOOEEEEAEEEO.",
+        ".....OOBBOOHHHHHHHHHHAOOBO..OEEDBABBO.",
+        "......OOBOOOOHHHHHHOOO.OBO...OBBBOBO..",
+        ".......OBO...OOOOOOO...OBO...OBBAOBO..",
+        ".......OB..OOOAAAAAOOO.OBO...OBBOOO...",
+        "......OO..OHHOCOAOAOHHO.OO..OBBBOO....",
+        ".........OHHHCAAOAAAHHHO...OBBOOO.....",
+        "........OHHHAGGCGAGGHHHHO...OOO.......",
+        ".......OCFFFGCGGAGGGGFACCO............",
+        ".......OGGCGCGCAOOGGCOGGGO............",
+        "......OGGGGGGCGOBGGCCOGGGGO...........",
+        ".....OGGGOOOOGGOBGCCOOOOGGGO..........",
+        ".....OGGOHHHOAGOOOGFOHHHOGGO..........",
+        ".....OGOHHHHHOCCCGGOHHHHAGGO..........",
+        "......OOFHHHHOOOOOOOHHHHOOO...........",
+        "........OOOOO.......OOOOO............."
+      ]
+    },
+    {
+      "id": "minimax",
+      "displayName": "MiniMax \u5a18",
+      "tagline": "\u73ca\u745a\u77ed\u53d1 \u00b7 \u7c89\u8d1d\u96f7",
+      "w": 37,
+      "h": 50,
+      "eyeCenterX": 18,
+      "eyeCenterY": 28,
+      "chinY": 36,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "minimax"
+      ],
+      "matchKeywords": [
+        "minimax"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#bd574e",
+        "B": "#c8ad9c",
+        "C": "#d4716e",
+        "D": "#fcc6c3",
+        "E": "#fcecd5",
+        "F": "#fd9c7c",
+        "G": "#fddac2"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          14,
+          27
+        ],
+        [
+          14,
+          28
+        ],
+        [
+          14,
+          29
+        ],
+        [
+          22,
+          27
+        ],
+        [
+          22,
+          28
+        ],
+        [
+          22,
+          29
+        ]
+      ],
+      "waitingEyes": [
+        [
+          14,
+          26
+        ],
+        [
+          14,
+          27
+        ],
+        [
+          14,
+          28
+        ],
+        [
+          22,
+          26
+        ],
+        [
+          22,
+          27
+        ],
+        [
+          22,
+          28
+        ]
+      ],
+      "idleEyes": [
+        [
+          13,
+          29
+        ],
+        [
+          14,
+          29
+        ],
+        [
+          15,
+          29
+        ],
+        [
+          21,
+          29
+        ],
+        [
+          22,
+          29
+        ],
+        [
+          23,
+          29
+        ]
+      ],
+      "rows": [
+        ".................OOOOOOO.............",
+        "...............OOODDDDDDOO...........",
+        ".............OODDDDDEDDDDDOO.........",
+        "...........OOODDDDDEFDDDDDAA.........",
+        "..........OODDDDDDDEFFDDDDDDOO.......",
+        "........OODDDDDDDDDDEEDDDDDDDOO......",
+        ".......OODDDDDDDOOOOOOOOBDDDDDOO.....",
+        "......OBDDDDDDOOOEEEEEEEOODDDDDO.....",
+        ".....ODDDDDDOOEEEOOOOOOOEEOODDDOO....",
+        "....OODDDDOOEEOOOFFFFFFFOOEEOODOO....",
+        "....OODDOOOEOOFFFFFFFFFFFFOOEOOOO....",
+        "...OFFOAFFOOFFFFFFFFFFFFFFFCOOOO.....",
+        "...OFFFFFFOFFFFAAFFFFFAFFFFFFFO......",
+        "...OFFOFOOFFFFAFFFFFFFFAAFFFFFOO.....",
+        "....OOOCOFFFFAFFFFFFFFFFFAFFFFFO.....",
+        "....OCCOOFFFAFFFFFFFFFFFFFAFFFFAO....",
+        ".....OOFFFFAFFFFFFFFFFFFFFFAFFFFO....",
+        "....OOFFFFAFFFFAFFFFFFAFFFFAFFFFOO...",
+        "..OOOFFFFFAFFFFAFFFFFFAFFFFFAFFAFO...",
+        "..OFFFFAFFFFFFCAFFFFFFACFFFFFFFAFOO..",
+        "..OAACAAFFFFFFAAFFFFFFAAFFFFFFFAFOO..",
+        "...OOAAFFFFFFFOOFFFFFFOOOFFFFFFAFFOOO",
+        "....OFFFFFAFFCOGOFFFAFOGOFFFAFFAAFFFO",
+        "...OFFFFFFAFFOGGOFFFAOOGGOFFAFFAAOOO.",
+        "...OFFFFFAAFOOGGOFFFAOOGGGOAAFFAAOO..",
+        "..OFFFAFFAFOOGGGGOCFAOGGGGGBOFFFFOOO.",
+        "OOFFFFAFFAOOGGGGGGOOAOGGGGGGOFFAFFOO.",
+        "OFFFAFAFFAOGGGGGGGGGGGGGGGGGOFFFFFFOO",
+        "OFFOFFAFFFOGGGGGGGGGGGGGGGGGOFFFAFFFO",
+        "OOAOFFAAFFOGGGGGGGGGGGGGGGGGOFFFAAFFO",
+        ".OOOFFFAAFFOGGGGGGGGGGGGGGGOFFFAAAOFO",
+        "...OFFAAAFFOGGGGGGGGGGGGGGGOFFAAFAOO.",
+        "..OFFAAFFFOGGGGGGGGGGGGGGGGOOAAFFAO..",
+        "..OFFAAFFFOOOGGGGGGGGGGGGGOOAAAFFO...",
+        "...OOOAAFFFOOOGGGGGGGGGGGOOAAAAFOO...",
+        "....OOAOOAFAOOOOGGGGGGOOOOAAAOAFO....",
+        ".....OOO.OOOAOOOOOOOOOOOOAAOOOOO.....",
+        "............OOOOOGGGGGOOOOO..........",
+        "............OEOEODGGGOEOEBO..........",
+        "...........OEEOEEEOOOEEOEEEO.........",
+        ".........OOEEEEOEOEEEOEEEEEEO........",
+        "........OOGEEBEEOCEECCOEEBEEEO.......",
+        "........OOEEEBEEECCECEBEEBEEEO.......",
+        ".......OOOEEDBEEEECCCEBEEBEEEOO......",
+        ".......OEEOOOOOOEEAEEEBOOOOOEEO......",
+        "......OEEEAGGGGABAEEDEOGGGGGOEEO.....",
+        "......OFFAGGGGGGOAFFDEOGGGGGOFFO.....",
+        "......OEEAGGGGGDOAEEDEOGGGGGOEEO.....",
+        ".......OOOOAAAAOOOOOOOOOAAAOOOO......",
+        "...........OOOO........OOOOO........."
+      ]
+    },
+    {
+      "id": "llama",
+      "displayName": "Llama \u5a18",
+      "tagline": "\u5976\u767d\u7f8a\u9a7c\u8033 \u00b7 \u536b\u8863",
+      "w": 37,
+      "h": 48,
+      "eyeCenterX": 18,
+      "eyeCenterY": 26,
+      "chinY": 34,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "llama"
+      ],
+      "matchKeywords": [
+        "llama",
+        "meta"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#6c8e9c",
+        "B": "#d6bbac",
+        "C": "#f1e2d4",
+        "D": "#f8ceb5",
+        "E": "#fcecdd"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          14,
+          25
+        ],
+        [
+          14,
+          26
+        ],
+        [
+          14,
+          27
+        ],
+        [
+          22,
+          25
+        ],
+        [
+          22,
+          26
+        ],
+        [
+          22,
+          27
+        ]
+      ],
+      "waitingEyes": [
+        [
+          14,
+          24
+        ],
+        [
+          14,
+          25
+        ],
+        [
+          14,
+          26
+        ],
+        [
+          22,
+          24
+        ],
+        [
+          22,
+          25
+        ],
+        [
+          22,
+          26
+        ]
+      ],
+      "idleEyes": [
+        [
+          13,
+          27
+        ],
+        [
+          14,
+          27
+        ],
+        [
+          15,
+          27
+        ],
+        [
+          21,
+          27
+        ],
+        [
+          22,
+          27
+        ],
+        [
+          23,
+          27
+        ]
+      ],
+      "rows": [
+        ".........OO................OO........",
+        "........OEOO..............OOEO.......",
+        "........OEEO..............OEEO.......",
+        ".......OEBEEOO..........OOEEBEO......",
+        "......OEEBBEEO..........OEEBBEEO.....",
+        "......OEEBBEEO..........OEEBBEEO.....",
+        "......OEEDDBEE.OOOOOOOO.EEBDDEEO.....",
+        "......OEEDDBEEOOEEEEEEOOEEBDDEEO.....",
+        ".......OEDDBEOEEEEEEEEEEOEBDDEO......",
+        ".......OEDDOOEEEEEEEEEEEEOODDEO......",
+        "........OOOOEEBBEEEEEEEEEEEODO.......",
+        "........OEEEEBBEEEEEEEEBCEEEOO.......",
+        ".......OEEEEBBEEEEEEEEEEBBEEEEO......",
+        ".....OOEEEEBBEEEEEEEEEEEEBBEEEEO.....",
+        ".....OEEEEBEEEEBEEEEEEEEEEBBEEEOO....",
+        ".....OEEEEBEEEEBEEEEEBEEEEEBEEEEO....",
+        ".....OEEEEBEEEEBEEEEEBEEEEEBEEEEO....",
+        "....OEEEEBEEEEOEEEEEEBEEEEEBEEEBEO...",
+        "....OEBEEBEEEEOEEEEEEBOEEEEEBEEBEO...",
+        "...OEEBEBEEEEEOEEEEEEBOEEEEEBEEEEOO..",
+        "..OEEBBEBEEEEODEEEEEEBDOEEEEBBEEEEO..",
+        "..OEEBEEBEEEEODOEEEBEBDOCEEEEBEEEEEO.",
+        "...OEEEEBEEEODDDEEEBBBDDOEEEEEBEBEEO.",
+        "...OEEEBEEEBODDDOEEBOODDDOEEEEBEBEO..",
+        "..OEEEEBEEBODDDDDOODODDDDDOCCEBEBO...",
+        ".OEEEOEEEAODDDDDDDODODDDDDDOCEBEEOO..",
+        ".OEECOEECAODDDDDDDDDDDDDDDDOEBBEEECO.",
+        "OOEECOEEBBODDDDDDDDDDDDDDDDOEEOBEEEOO",
+        "OEEBBOEEEBODDDDDDDDDDDDDDDDOEEOBBEEEO",
+        "OECBEEOEEEEODDDDDDDDDDDDDDOEEEOEBBEEO",
+        "OOCBEEEOEEEODDDDDDDDDDDDDDOEEOEEEBEEO",
+        ".OOBEEEBOEEOBDDDDDDDDDDDDBOEEOEEEBEO.",
+        "..OEEEBBOEEOODDDDDDDDDDDDOOEOBEEEOO..",
+        ".OEEEBBOEEBDEOOODDDDDDOOOBEEABEEEEOO.",
+        ".OEEBBOEEBBDEBBOOOOOOOOBBEEEABBEEEEO.",
+        "..OEBOOEEBBBBBBBODDDDOBBBBEECABBEEEO.",
+        "...OOOOEEEBBBOOOODDDDOOOBBBEEOBOEEO..",
+        ".....OOOEEOBOOEEAOOOOAEEOBBEEOOOEOO..",
+        ".......OOEOOOEAEEEEEEEEAEOBEO..OOO...",
+        "...........OEEEAAAEEAAAEEEO..........",
+        "..........OEEEAEAEEEEAEAEEEO.........",
+        ".........OOEEEAEAEEEEAEAEEEOO........",
+        ".........OEEBBEEEEEEEEEEBEEEO........",
+        "........OEEEOOOOEEEEEEOOOOEEEO.......",
+        "........CEOODDDOOEEEEOODDDOAEA.......",
+        ".......OEEODDDDDOEEEEODDDDDOEEO......",
+        "........OOOODDDBOOOOOODDDDOOOO.......",
+        "...........OOOOO......OOOOO.........."
+      ]
+    },
+    {
+      "id": "mistral",
+      "displayName": "Mistral \u5a18",
+      "tagline": "\u7ea2\u5e3d\u7fbd\u6bdb \u00b7 \u91d1\u6a59\u6cd5\u888d",
+      "w": 35,
+      "h": 42,
+      "eyeCenterX": 17,
+      "eyeCenterY": 24,
+      "chinY": 31,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "mistral"
+      ],
+      "matchKeywords": [
+        "mistral"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#922f30",
+        "B": "#b92536",
+        "C": "#e04942",
+        "D": "#fa784a",
+        "E": "#fbd1b6",
+        "F": "#fcbe72",
+        "G": "#fdf3e9"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          13,
+          23
+        ],
+        [
+          13,
+          24
+        ],
+        [
+          13,
+          25
+        ],
+        [
+          21,
+          23
+        ],
+        [
+          21,
+          24
+        ],
+        [
+          21,
+          25
+        ]
+      ],
+      "waitingEyes": [
+        [
+          13,
+          22
+        ],
+        [
+          13,
+          23
+        ],
+        [
+          13,
+          24
+        ],
+        [
+          21,
+          22
+        ],
+        [
+          21,
+          23
+        ],
+        [
+          21,
+          24
+        ]
+      ],
+      "idleEyes": [
+        [
+          12,
+          25
+        ],
+        [
+          13,
+          25
+        ],
+        [
+          14,
+          25
+        ],
+        [
+          20,
+          25
+        ],
+        [
+          21,
+          25
+        ],
+        [
+          22,
+          25
+        ]
+      ],
+      "rows": [
+        ".........OOOO......................",
+        "......OOOGGGOO.....................",
+        ".....OOGGGGGGGOO...................",
+        "....OGGGGGGGGGGO..........OOOOO....",
+        "...OGGGGGOOOGGGGO.OOOO..OOBBBBBBO..",
+        "..OOGGGO.....EGGOOBBBBOOBBBOOBBBBO.",
+        "..OGGOO..OOO.OGOBBBBBBOBBBOFOBBBBOO",
+        "..OGGO...OFFOOOBBBBBBBOBBOFFOBBBBBO",
+        "..OGGO..OFFFFOBBBBBBBOBBOFFFFOBBBBO",
+        "...OOG..OFAAFFOBBBOOOBBAFFAGFOBBBBO",
+        "....OO..OFAGAFFBBOOBBBBOFAGGAOBBBO.",
+        "......OOOFGGGOOOOBBBBOOOOOGGAOBBOO.",
+        "...OOCCCOOGOOBBBBBBOOFFFFFOOOOBO...",
+        "...OCCCOOBBBBBBBBOOFFFFFFFFFOOO....",
+        "..OOOBBBBBBBBOOOFFFFFFFAFFFFFO.....",
+        "OOBBBBBBBBBBOOFFFFFFFFFFAFFFFO.....",
+        "OBBBBBBBBOFFFFFFFFFFFFFFFAFFAFO....",
+        ".OOOBBOOFFFFFFFAFFFFFOFFFFAFAFOO...",
+        "..OBBABFAFFAFFFOFFFFFAOAFFAFFAFOOO.",
+        ".OBBABOFFFFAFFFOFFFAFAEOFFFFFAFFFO.",
+        "OABBOBOFFFFAFFOEOFFFFAEEFFAFFFAFO..",
+        "OBBOBBOAFFFAFOEEEOFFOOEEOFAFFFO....",
+        "OBOOBO.FFFFAOEEEEOOFOEEEEOFFFFO....",
+        "....OO.FDFFFEEEEEEOEEEEEEOFFAFOO...",
+        "......OFDOFFEEEEEEEEEEEEEOFFOFFOOO.",
+        ".....AFFCEEFEEEEEEEEEEEEEOFOODFFFO.",
+        ".....OFFCEOFOEEEEEEEEEEEEFFOODDOO..",
+        ".......DDOOFEEEEEEEEEEEEEOOOADOO...",
+        "......ODDDOFOEEEEEEEEEEEOOFODDO....",
+        "....OODDBAFFOOEEEEEEEEEOOFFOCDDOO..",
+        "...OCDDAAFFFACOOEEEEEOOBAFOCADDDO..",
+        "....OCDCCCCAFCCCOOOOOCCCFFCCCAOCO..",
+        ".....OOCCCCAFDOOOEEEOOOOAACOCCOOO..",
+        ".....OOOCACCOAGGOOOOOGGAOCCOCO.....",
+        "........OOOOGGGOCODOCOGGGOOOO......",
+        "...........EGDGOCOOOAOGFGG.........",
+        "..........OGGBGGOCOCOGGBGGO........",
+        ".........OGGOOOBOCBOOBOOOGGO.......",
+        "........OOGOEEEOBBBBBOEEEOGOO......",
+        "........OGGOEEEEBBBBBAEEEOGGO......",
+        "........OOOOEEEOOOOOOOEEEOOOO......",
+        "............OOOO.....OOOO.........."
+      ]
+    },
+    {
+      "id": "perplexity",
+      "displayName": "Perplexity \u5a18",
+      "tagline": "\u9752\u7eff\u6cd5\u5e08 \u00b7 \u661f\u5f62\u6cd5\u6756",
+      "w": 40,
+      "h": 44,
+      "eyeCenterX": 20,
+      "eyeCenterY": 21,
+      "chinY": 30,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "perplexity"
+      ],
+      "matchKeywords": [
+        "perplexity"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#213b3f",
+        "B": "#345d62",
+        "C": "#6e524a",
+        "D": "#accec0",
+        "E": "#f9cdb3"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          16,
+          20
+        ],
+        [
+          16,
+          21
+        ],
+        [
+          16,
+          22
+        ],
+        [
+          24,
+          20
+        ],
+        [
+          24,
+          21
+        ],
+        [
+          24,
+          22
+        ]
+      ],
+      "waitingEyes": [
+        [
+          16,
+          19
+        ],
+        [
+          16,
+          20
+        ],
+        [
+          16,
+          21
+        ],
+        [
+          24,
+          19
+        ],
+        [
+          24,
+          20
+        ],
+        [
+          24,
+          21
+        ]
+      ],
+      "idleEyes": [
+        [
+          15,
+          22
+        ],
+        [
+          16,
+          22
+        ],
+        [
+          17,
+          22
+        ],
+        [
+          23,
+          22
+        ],
+        [
+          24,
+          22
+        ],
+        [
+          25,
+          22
+        ]
+      ],
+      "rows": [
+        "................OOOOOOOO................",
+        "..............OOBBBBBBBOOO..............",
+        "............OOBBBBBBBBBBBBOO............",
+        "..........OOBBBBBBBBBBBBBBBBO...........",
+        ".........OOBBBBBBOBBBBBBBBBBBOO.........",
+        "........OBBBBBBOOBBBBBOOBBBBBBOO........",
+        ".......OBBBBBOOBBBBBBBBBOBBBBBBOO.......",
+        ".......OBBBBOOBBBBBBBBBBBOBBBBBOO.......",
+        "......OBBBBOBBBBBBBBBBBBBBOABBBBAO......",
+        "......OBBBOBBBBBOBBBBBBBBBBABBBBAO......",
+        ".....OBBBBOBBBBBOBBBBBBBBBBBBBBBBOO.....",
+        ".....OBBBOBBBBBBOBBBBBAOBBBBBOODOBO.....",
+        ".....OBBBOBBBBBOOBBBBBBOBBBOODDDOBO.....",
+        "....OBBBOBBBBBBOOBBBBBOOBBODDDOOBBO.....",
+        "....OBBBOBBBBBOOBBBBBBODOBODOOBBBBO.....",
+        "....OBBBOBBBBOOOBBBBBBOEOOBOOBBBBBBO....",
+        "....OBBOOBBBOOEOBOBBBOOEEOBBBBBOBBBO....",
+        "....OBBOBBBBOEEOOOBBOOEEEEOBBBBOBBBO....",
+        "...OBBBOBBBOCEEEEOBOOEEEEEEOBBBOBBBBO...",
+        "..OOBBOBBBOOEEEEEOEOEEEEEEEEOBBOBBBBBO..",
+        ".OOBBBOABOOEEEEEEEEEEEEEEEEEOBBOOBBBBO..",
+        ".OOBBBOOOBOEEEEEEEEEEEEEEEEEOBOOOBBBBO..",
+        ".OOBBOOEOBOEEEEEEEEEEEEEEEEEOBOEEOOBBO..",
+        ".OOOBOOEOBOEEEEEEEEEEEEEEEEEOBOEEOOBBO..",
+        "...OBOOEOBOOEEEEEEEEEEEEEEEOOBOEEOBBO...",
+        ".OOOBBOOOBBOEEEEEEEEEEEEEEEOBBOOOOBBO...",
+        "OOOBBBAOOBBOEEEEEEEEEEEEEEEOBBAOAABBOO..",
+        "OBBBBAAOOBBOOEEEEEEEEEEEEEAOBBBOOABBBOOO",
+        "OBBBBAOBBBBOOOEEEEEEEEEEEOOAOBBBOOABBBOO",
+        "OBBBOOOBBBBOAOOOEEEEEEEOOOAAOBBBBOABBBOO",
+        ".OBOOODOOBOAAAAAOOOOOOOOAAAAAOBBBOABBO..",
+        "..OODODODBOOAOOOOEEEEEOOOOOAAOBBOOABOO..",
+        "...OODDDOOBOAOEEEOEEEOOEEEOAOBBBOOOBO...",
+        "...ODDDADOBOOOOOEEOEOOEEOOOOOBBOO.OO....",
+        "...OOODOOOBOOBBOOEEOOEEOOBBOOBOO........",
+        ".....OOCOOOOBBBBBOEOEOOBBBBBOOO.........",
+        ".......ACOOBBBBBBBOOOAOBBBBBBO..........",
+        ".......OCOOBBBBBBBOCCOOBBBBBBOO.........",
+        "........OBBBOOOBBOCCOOBBOOOOBBO.........",
+        ".......OBBBOEEEOOCCOBBBOOEEAOBBOO.......",
+        ".......OBBOEEEEEOCOOBBOEEEEEEOBAO.......",
+        ".......OBBOEEEEEOOBBBBOEEEEEEOBAO.......",
+        "........OOOEEEEEOOOOOOOOEEEEOOOO........",
+        "...........OOOOO.......OOOOOO..........."
+      ]
+    },
+    {
+      "id": "wenxin",
+      "displayName": "\u6587\u5fc3\u5a18",
+      "tagline": "\u94b4\u84dd\u65b9\u5757\u5939 \u00b7 \u7acb\u9886",
+      "w": 41,
+      "h": 48,
+      "eyeCenterX": 19,
+      "eyeCenterY": 24,
+      "chinY": 34,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "wenxin"
+      ],
+      "matchKeywords": [
+        "wenxin",
+        "ernie"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#2a286b",
+        "B": "#4546ad",
+        "C": "#5b5db4",
+        "D": "#f3e7e2",
+        "E": "#fcd8c0"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          15,
+          23
+        ],
+        [
+          15,
+          24
+        ],
+        [
+          15,
+          25
+        ],
+        [
+          23,
+          23
+        ],
+        [
+          23,
+          24
+        ],
+        [
+          23,
+          25
+        ]
+      ],
+      "waitingEyes": [
+        [
+          15,
+          22
+        ],
+        [
+          15,
+          23
+        ],
+        [
+          15,
+          24
+        ],
+        [
+          23,
+          22
+        ],
+        [
+          23,
+          23
+        ],
+        [
+          23,
+          24
+        ]
+      ],
+      "idleEyes": [
+        [
+          14,
+          25
+        ],
+        [
+          15,
+          25
+        ],
+        [
+          16,
+          25
+        ],
+        [
+          22,
+          25
+        ],
+        [
+          23,
+          25
+        ],
+        [
+          24,
+          25
+        ]
+      ],
+      "rows": [
+        "................OOOOOOOO.................",
+        ".............OOOBBBBBBBBOOO..............",
+        "...........OOBBBBBBBBBBBBBBOO............",
+        ".........OOBBBBBBBBBBBBBBBBBBOO..........",
+        "........OBBBBBBBOOBBBBBBBBBBBBBO.........",
+        "........OBBBBBAABBBBBBAACCBBBBBOO........",
+        "......OOBBBBBBOOBBBBBBOOCCBBBBBBOO.......",
+        ".....OOOBBBBOOBBBBBBBBBBOOCCCBBBOOO......",
+        ".....OOBBBOOBBBBBBBBBBBBBBOCCCBBBAO......",
+        "....OBBBBCCBBBBBBBBBBBBBBBBAOCCBBBBO.....",
+        "....OBBBBCCBBBBBBBBBBBBBBBBAACCCBBBO.....",
+        "....OBBBCCBBBBBOBBBBBBBBBBBBBOCCBBBO.....",
+        "...OBBBBCCBBBBBOBBBBBBBBOBBBBBOOBBBBO....",
+        "...OBBBCCBBBBBBOBBBBBBBAOBBBBODDOOBBO....",
+        "...OBBBCCBBBBBOOBBBBBBBOOBBBODBBBDBBO....",
+        "..OBBBCCBBBBBBOOBBBBBBBOOBBBOBDDBDBBBO...",
+        "..OBBBCCBBBBBAOOBBBBBBBOOOBBOBBCBDBBBO...",
+        "..OBBBCCBBBBBOEOBBBBBBBOEOBBODBDDOBBBO...",
+        "..OBBBOBBBBBBOEOBOOBBBBOEEOBBOOOOBBBBO...",
+        "..OBBBOBBOBBOEEOBOOBBBOOEEEOBBOBBOBBBO...",
+        "..OBBBOBBOBBOEEEOOOBBOOEEEEOBBOBBOBBBO...",
+        ".OBBBOOBBOBOEEEEOOOBBOOEEEEEOBOBBOOBBBO..",
+        ".OBBBOOBBOOOEEEEEEOBOOEEEEEEEOOBBOOBBBO..",
+        ".OBBBOOBBOOEEEEEEEEAEEEEEEEEEEOBBOOBBBO..",
+        ".OBBOOOBBOEEEEEEEEEEEEEEEEEEEEOBBOOOBBO..",
+        "..OBOOOBBOEEEEEEEEEEEEEEEEEEEEOBBOOOBO...",
+        "..OBOOOBBOEEEEEEEEEEEEEEEEEEEEOBBOOOBO...",
+        "..OOOOOBBOEEEEEEEEEEEEEEEEEEEEOBBOOOOO...",
+        "...OBBOBBBOEEEEEEEEEEEEEEEEEEOBBBOBBO....",
+        "...OBBOOBBOEEEEEEEEEEEEEEEEEEOBBOOBBO....",
+        "...OBBBOBBOEEEEEEEEEEEEEEEEEOOBBOBBBO....",
+        "...OBBBOBBOOEEEEEEEEEEEEEEEEOOBBOBBBO....",
+        "..OBBBBOBBOAOOEEEEEEEEEEEEOOAOBBOBBBBO...",
+        "..OBBBBOBBOAAOOOCEEEEEEEOOOAAOBBOBBBBO...",
+        "..OBBBBOBBOAAAAAOOOOOOOOAAAAAOBBOBBBBO...",
+        ".OBBBBAOBBBOAOOOOEEEEEEOOOOAOBBBOABBBBO..",
+        ".OBBAAAOOBBOOACCOOOEEOOOCCAOOBBOOAAABBO..",
+        "OBBBAAAAOBBOCCCCDOOOOOODCCCCOBBOAAAABBBOO",
+        "OBBOAAAAOBOCCCCCDDDOODDDCCCCCOBOAAAAOBBOO",
+        "OBBOAAAAOAOCCCBBDDOOOODDCBCCCOOOAAAAOBBOO",
+        "OOBOOAAAOOCCCCABDDDOODDDAACCCCOOAAAOOBOOO",
+        ".OBOOAAOCCCCCCABDDDCCDDDAACCCCCCOAAOOBO..",
+        ".OOBOAAOCCCOOOOBDDDCCDDDAOOOOCCCOAAOBOO..",
+        "..OOOAOCCCOEEEEODDDCCDDDOEEEEOCCCOAOOO...",
+        "...OOOOCCOEEEEEEODDCCDDOEEEEEEOCCOOOO....",
+        "......OCCOEEEEEEODDCCDDOEEEEEEOCCO.......",
+        "......OOOOOEEEEOOOOOOOOOOEEEEOOOOO.......",
+        "..........OOOOOO........OOOOOO..........."
+      ]
+    },
+    {
+      "id": "jev",
+      "displayName": "JEV \u5a18",
+      "tagline": "\u9ed1\u7c89\u7fbd\u9970 \u00b7 \u88c1\u5224\u888d",
+      "w": 36,
+      "h": 47,
+      "eyeCenterX": 18,
+      "eyeCenterY": 24,
+      "chinY": 32,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "jev"
+      ],
+      "matchKeywords": [
+        "jev"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#392b39",
+        "B": "#574454",
+        "C": "#a95580",
+        "D": "#c27498",
+        "E": "#f8ece5",
+        "F": "#fddac5"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          14,
+          23
+        ],
+        [
+          14,
+          24
+        ],
+        [
+          14,
+          25
+        ],
+        [
+          22,
+          23
+        ],
+        [
+          22,
+          24
+        ],
+        [
+          22,
+          25
+        ]
+      ],
+      "waitingEyes": [
+        [
+          14,
+          22
+        ],
+        [
+          14,
+          23
+        ],
+        [
+          14,
+          24
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          22,
+          23
+        ],
+        [
+          22,
+          24
+        ]
+      ],
+      "idleEyes": [
+        [
+          13,
+          25
+        ],
+        [
+          14,
+          25
+        ],
+        [
+          15,
+          25
+        ],
+        [
+          21,
+          25
+        ],
+        [
+          22,
+          25
+        ],
+        [
+          23,
+          25
+        ]
+      ],
+      "rows": [
+        ".....OOOO...........................",
+        ".....ODDOO..........................",
+        ".....ODDEEO.........................",
+        ".OOOO.OEEEEO...OOOOOOOOO............",
+        ".ODDDOOEEEEO..OOOOOOOOOO............",
+        ".ODDDEEOEEEO.OOBBBBBBBBOOO..........",
+        "..ODEEEEOOEOOBBBBBBBBBBBBOOO........",
+        "..OFEEEEOOOOBBBBBBBBBBBBBBBOO.......",
+        "...OOEEEEOOBBBBBOOBBBBOOBBBBAOO.....",
+        "..ODEEOOEOBBBBOOBBBBBBBBOOBBBBO.....",
+        "ODDDEEEEOOBBBOBBBBBBBBBBBBOBBBOO....",
+        "ODDEEEEEOBBBOBBBBBBBBBBBBBBOBBBO....",
+        ".OOOOOOOOBBBOBBBBBBBBBBBBBBOBBBOO...",
+        "...OOOOOBBBOOBBBOBBBBBBBBBBOOBBOO...",
+        ".....OOBBBBOBBBBOBBBBBOBBBBBOBBBO...",
+        ".....OOBBBOOBBBBOBBBBBOBBBBBOBBBO...",
+        "....OOOBBAOBBBBOOBBBBBOOBBBBBOBBOO..",
+        "....OOBBBAOBBBBOOBBBBBOOBBBBBOBBBO..",
+        "....OOBBOOBBBBOFOBBBBBOFOBBBBOBBBO..",
+        "....OOBBOOBBBOFFOOBBBOOFFOBBBOBBBO..",
+        "....OOBBOOBBAOFFFOBBBOOFFOOBBOABBO..",
+        "...OOOBBOOBAOFFFFOOBBOFFFFOOBOOBBOO.",
+        "...OOBBBOOOOFFFFFFOFOFFFFFFOOOOBBBO.",
+        "...OOBABOOOFFFFFFFFFFFFFFFFFOOOBBBO.",
+        "...OOBABBBOFFFFFFFFFFFFFFFFFOBBBABOO",
+        "..OOBBABBBOFFFFFFFFFFFFFFFFFOBBBABOO",
+        "..OBBAABBBOFFFFFFFFFFFFFFFFFOBBBABBO",
+        "..OBBAABBBOOFFFFFFFFFFFFFFFOOBBBAABO",
+        "..OBBAAOBBBOFFFFFFFFFFFFFFFOOBBOAABO",
+        "..OBBAAOBBBOFFFFFFFFFFFFFFFOBBBOAABO",
+        "..OBBAAOBBBOOFFFFFFFFFFFFFOOBBBOAABO",
+        "..OBBCAOBBBOAOOODFFFFFOOOOAOBBBOAACO",
+        "..OCCCCOBBBOAAAOOOOOOOOAAAAOBBBOCACO",
+        "..OCCCCOBBBOOOAAOFFFFFOAAOOOBBBOCCCO",
+        "...OCCCOBBOOEEOOOOFFFOOOOEEOOBBOCCBO",
+        "...OOCCOOOEEEEEEOOOOOOOEEEEEEOOOCCO.",
+        ".....OCOOEEEEEEECOEEOOCEEEEEEEOOCO..",
+        "......OOEEEDEEEOCOEEEOCOEEEDEEEOO...",
+        "......OOEDDEEEOCOOEEEOCOOEEEDDEOO...",
+        ".....OODDDEEOOACOOEEEOCAAOBEEDDDO...",
+        ".....OODODEOOAACOOOOOOCAAAOOEDODO...",
+        "......OOODOOOOOCAAAAAACOOOOOODOO....",
+        "......OOAOOFFFFOOAAAAAOOFFFOOAAO....",
+        "......OAAOFFFFFFOAAAAAOFFFFFOAAAO...",
+        "......OAAOFFFFFFOAAAAAOFFFFFOAAAO...",
+        ".......OOOOFFFFOOOOOOOOAFFFFOOOO....",
+        "..........OOOOOO.......OOOOOO......."
+      ]
+    },
+    {
+      "id": "doubao",
+      "displayName": "\u8c46\u5305\u5a18",
+      "tagline": "\u4fa7\u5206\u9732\u8033 \u00b7 \u7ea2\u56f4\u5dfe",
+      "w": 28,
+      "h": 41,
+      "eyeCenterX": 14,
+      "eyeCenterY": 18,
+      "chinY": 26,
+      "crownY": 4,
+      "isDLC": true,
+      "providerHints": [
+        "doubao"
+      ],
+      "matchKeywords": [
+        "doubao"
+      ],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#372627",
+        "B": "#514f54",
+        "C": "#5d423f",
+        "D": "#670f1e",
+        "E": "#9d7a75",
+        "F": "#c4222d",
+        "G": "#fcd5be"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          10,
+          17
+        ],
+        [
+          10,
+          18
+        ],
+        [
+          10,
+          19
+        ],
+        [
+          18,
+          17
+        ],
+        [
+          18,
+          18
+        ],
+        [
+          18,
+          19
+        ]
+      ],
+      "waitingEyes": [
+        [
+          10,
+          16
+        ],
+        [
+          10,
+          17
+        ],
+        [
+          10,
+          18
+        ],
+        [
+          18,
+          16
+        ],
+        [
+          18,
+          17
+        ],
+        [
+          18,
+          18
+        ]
+      ],
+      "idleEyes": [
+        [
+          9,
+          19
+        ],
+        [
+          10,
+          19
+        ],
+        [
+          11,
+          19
+        ],
+        [
+          17,
+          19
+        ],
+        [
+          18,
+          19
+        ],
+        [
+          19,
+          19
+        ]
+      ],
+      "rows": [
+        "............OOOOOOO.........",
+        ".........OOOCCCCCCOOO.......",
+        ".......OOOCCCCCCCCCCOOO.....",
+        "......OOCCCCCCCCCCCCOCOO....",
+        ".....OCCCCCCCAAAAACCACCOO...",
+        "....OCCCCCOOOCCCCCAOCCCCOO..",
+        "...OCCCCCACCCCCCCCCOCCCCCOO.",
+        "...OCCCCOCCCCCCCCCCOCCCCCOO.",
+        "..OCCCOACCCCCCCCCOOOOOCCCCO.",
+        "..OCCCOCCCCCCCCCOOGOOOACCCOO",
+        ".OCCCOCCCCCCCCOOGGGGOOOOCCCO",
+        ".OCCCOCCCCCCCOOGGGGGGOOOOCCO",
+        ".OCCACCCCCCOOEGGGGGGGGOOOACO",
+        "OCCCOCCCCCOOGGGGGGGGGGOOOOCO",
+        "OCCCOCCCCOOGGGGGGGGGGGGOOOCO",
+        "OCCOCCCCOGGGGGGGGGGGGGGOOOCO",
+        "OCCOCCCOGGGGGGGGGGGGGGGGOOCO",
+        "OCCOCCOOGGGGGGGGGGGGGGGGOOOO",
+        "OCOOCCOGGGGGGGGGGGGGGGGGOGGO",
+        "OCOOCCOGGGGGGGGGGGGGGGGGOGGO",
+        "OCOOCCOGGGGGGGGGGGGGGGGGOGGO",
+        "OCOOCCOGGGGGGGGGGGGGGGGOGGCO",
+        "OCOOCCOGGGGGGGGGGGGGGGGOOOO.",
+        ".OOOCCOOGGGGGGGGGGGGGGOOOO..",
+        ".OOOCCOOOOGGGGGGGGGGEOOOOO..",
+        ".OOOCCOOOOOOGGGGGGOOOOOOOO..",
+        "..OOOOOOOOFOOOOOOOOFOOOOO...",
+        ".........OFFFFOOFFFFO.......",
+        "........OOOFFFFFFFFDDO......",
+        "........OFODDFFFFDDFFO......",
+        "......OOOOFFFFFFFFFFOAAO....",
+        "......OBBBOOOFFFFOOOBBBO....",
+        ".....OBBBBBOFOOOOOOBBBBBO...",
+        ".....OBBBBBOFFFFFFOBBBBBO...",
+        "...OOBBBBBBOFFFFFFOBBBBBBO..",
+        "...OOBCOOOBOFFFFFFOBOOOBBO..",
+        "..OBBBOGGOOOFFFFFFOOGGGOBBO.",
+        "..OBBOGGGGGOOOOOOOOGGGGGOBO.",
+        "..OBBOGGGGGOBBBBBBOGGGGGOBO.",
+        "...OOOCGGGOOOOOOOOOOGGGOOO..",
+        "......OOOOO........OOOOO...."
+      ]
+    }
+  ]
+}

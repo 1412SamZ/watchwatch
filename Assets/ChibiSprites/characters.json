@@ -1,0 +1,1038 @@
+{
+  "schemaVersion": 1,
+  "packName": "watchwatch-chibi-base",
+  "license": "Original (WatchWatch)",
+  "characters": [
+    {
+      "id": "ahoge",
+      "w": 35,
+      "h": 46,
+      "eyeCenterX": 18,
+      "eyeCenterY": 25,
+      "chinY": 33,
+      "crownY": 9,
+      "isDLC": false,
+      "providerHints": [
+        "ag"
+      ],
+      "matchKeywords": [],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#512d31",
+        "B": "#93544a",
+        "C": "#9a9790",
+        "D": "#a4b59f",
+        "E": "#fcd9c0"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          14,
+          24
+        ],
+        [
+          14,
+          25
+        ],
+        [
+          14,
+          26
+        ],
+        [
+          22,
+          24
+        ],
+        [
+          22,
+          25
+        ],
+        [
+          22,
+          26
+        ]
+      ],
+      "waitingEyes": [
+        [
+          14,
+          23
+        ],
+        [
+          14,
+          24
+        ],
+        [
+          14,
+          25
+        ],
+        [
+          22,
+          23
+        ],
+        [
+          22,
+          24
+        ],
+        [
+          22,
+          25
+        ]
+      ],
+      "idleEyes": [
+        [
+          13,
+          26
+        ],
+        [
+          14,
+          26
+        ],
+        [
+          15,
+          26
+        ],
+        [
+          21,
+          26
+        ],
+        [
+          22,
+          26
+        ],
+        [
+          23,
+          26
+        ]
+      ],
+      "rows": [
+        "...................OOOO............",
+        ".................OBBBBOO...........",
+        "................OOBBOOOO...........",
+        "................OBBO...............",
+        "................OBO................",
+        "................OBO................",
+        "............OOOOOBOOOOO............",
+        "..........OOABBBBOOBBBBOOO.........",
+        "........OOBBBBBBBBBBBBBBBBO........",
+        ".......OBBBBBAAABBBBBBBBBBBOO......",
+        "......OBBBBBABBBBBBBBABBBBBBOO.....",
+        "......OBBBBABBBBBBBBBBABBBBBBO.....",
+        ".....OBBBBABBBBBBBBBBBBABBBBBO.....",
+        ".....OBBBABBBBBBBBBBBBBBABBBBBO....",
+        "....OBBBBABBBBABBBBBBBBBBABBBAO....",
+        "..OOBBBBBBBBBBABBBBBBABBBABBBAAO...",
+        "..OBBBABBBBBBBABBBBBBABBBBBBBBAO...",
+        "..OOOABBBBBBBAABBBBBBAABBBBBBBAAO..",
+        "...OBBBBBBBBBOOBBBBBBOOABBBBBBAAAOO",
+        "..OBBBBBBABBBOOBBBBBBAEOBBABBBAAAAO",
+        "..OBBBBBBABBAOEOBBAABOEEOBABBBAOOO.",
+        ".OBBBBBBAABBOEEOBBBOAOEEEOABBBAAO..",
+        ".OBBBABBABBOEEEEOBBOBEEEEDOBBBAAAO.",
+        "OBBABABBABOEEEEEEEBEEEEEEEOBBAAAAO.",
+        "OBOABABBAOEEEEEEEEEEEEEEEEOBBBOAAAO",
+        "OBOBBABBBOEEEEEEEEEEEEEEEEOBBBOAAAO",
+        ".OOBBBOBBOEEEEEEEEEEEEEEEEOBBBOOAAO",
+        ".OBBBAAOBBOEEEEEEEEEEEEEEOBBBAAOOAO",
+        ".OBBOABBOOOEEEEEEEEEEEEEEOBBAAAOOO.",
+        ".OBOOABBBOEEEEEEEEEEEEEEEAOOAAAOO..",
+        "..OOOAABBOOEEEEEEEEEEEEEEOOAOAAO...",
+        ".....OOOBBOOOEEEEEEEEEEOOOAAOAO....",
+        ".....OO.OOO.OOOEEEEEEOOO.OOOOO.....",
+        "..............OOOOOOOO.............",
+        "...........OOOOAEEEEEOOOO..........",
+        "..........ODDDDOEEEEODDDDO.........",
+        ".........OCDDDDDOOOOCDDDDDO........",
+        "........ODDDDDDDDDDDDDDDDDDO.......",
+        "........ODDDBDDDDDDDDDDBDDDBO......",
+        ".......ODDDDBDDDDDDDDDDBDDDDO......",
+        ".......ODDDOOODDDDDDDDOOODDDOO.....",
+        "......ODDDOEEEODDDDDDOEEEODDDO.....",
+        "......ODDOEEEEEODDDDOEEEEEODDO.....",
+        "......ODDOEEEEEODDDDOEEEEEODDO.....",
+        ".......OOOBEEEOOOOOOOOEEEBOOO......",
+        "..........OOOOO.......OOOO........."
+      ],
+      "roleTokens": {
+        "hairDark": [
+          "A"
+        ],
+        "hairMid": [
+          "B"
+        ],
+        "hairHi": [],
+        "sweater": [
+          "D"
+        ],
+        "skin": [
+          "E"
+        ]
+      },
+      "headgear": {
+        "enabled": true,
+        "leftX": 4,
+        "rightX": 31,
+        "archY": 8,
+        "earY": 24
+      }
+    },
+    {
+      "id": "twin",
+      "w": 39,
+      "h": 43,
+      "eyeCenterX": 19,
+      "eyeCenterY": 21,
+      "chinY": 29,
+      "crownY": 4,
+      "isDLC": false,
+      "providerHints": [
+        "ag"
+      ],
+      "matchKeywords": [],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#4a2d3a",
+        "B": "#543b44",
+        "C": "#774d58",
+        "D": "#8f7975",
+        "E": "#a8b8a2",
+        "F": "#fcd8bf"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          15,
+          20
+        ],
+        [
+          15,
+          21
+        ],
+        [
+          15,
+          22
+        ],
+        [
+          23,
+          20
+        ],
+        [
+          23,
+          21
+        ],
+        [
+          23,
+          22
+        ]
+      ],
+      "waitingEyes": [
+        [
+          15,
+          19
+        ],
+        [
+          15,
+          20
+        ],
+        [
+          15,
+          21
+        ],
+        [
+          23,
+          19
+        ],
+        [
+          23,
+          20
+        ],
+        [
+          23,
+          21
+        ]
+      ],
+      "idleEyes": [
+        [
+          14,
+          22
+        ],
+        [
+          15,
+          22
+        ],
+        [
+          16,
+          22
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          23,
+          22
+        ],
+        [
+          24,
+          22
+        ]
+      ],
+      "rows": [
+        "...............OOOOOOOOOO..............",
+        "............OOOCCCCCCCCCCOOO...........",
+        "..........OOCCCCCCCCCCCCCCCCO..........",
+        ".........OCCCCCCCCCCCCCCCCCCCO.........",
+        "........OCCCCCAACCCCCCCCCCCCCCO........",
+        ".......OCCCCCACCCCCCCCCCACCCCCCO.......",
+        "......OCCCCCACCCCCCCCCCCAACCCCCCO......",
+        ".....OCCCCCACCCCCCCCCCCCCCACCCCCCO.....",
+        ".....OCCCCACCCCCCCCCCCCCCCAACCCCCO.....",
+        "....OBCCCACCCCCACCCCCCCCCCCAACCCCAO....",
+        "....OCCCCACCCCCACCCCCCCCCCCCCACCCAO....",
+        "....OCCCCACCCCCOCCCCCACCCCCCCABCAAO....",
+        "...OCCCACCCCCCOOCCCCCOCCCCCCCAACAAAO...",
+        "...OCCCACCCCCOEOCCCCCOOBCCCCCAAAAAAO...",
+        "...OCCCACCCCCOFOCCCCCOOACCCCCCAAAAAO...",
+        "...OCCCACCCCCOFFOCCCCOFDOCCCCCAAAAAO...",
+        "...OCBAOCCCCOFFFOCCCCOFFFOCCCCOAAAAO...",
+        "...OCAAOCCCODFFFFOCCCOFFFFOOCCOAAAAO...",
+        "...OAAAOCCODFFFFFFOOCOFFFFFAACOAAAOO...",
+        "...OAAAOOOOFFFFFFFFFFFFFFFFFOCOAAAO....",
+        "....OAOCOCOFFFFFFFFFFFFFFFFFOCOBOAO....",
+        "....OOFFOCOFFFFFFFFFFFFFFFFFOCOFFOO....",
+        "....OOFFOCOFFFFFFFFFFFFFFFFFOCOFFO.....",
+        ".....OFFOCOFFFFFFFFFFFFFFFFFOCOFCO.....",
+        "......OOOCOFFFFFFFFFFFFFFFFFOCOOO......",
+        "....OOCAOCCFFFFFFFFFFFFFFFFOCCOACOO....",
+        "...OCCCAOOCOFFFFFFFFFFFFFFFOCOOACCCOO..",
+        ".OOCCCCAAOCOOOFFFFFFFFFFFOOOCOAACCCCBO.",
+        ".OACCCAAAOCO.OOOFFFFFFFOOO.OCOAAACCCCO.",
+        "OOCCCCAAO.OO....OOOOOOO....OO.OAACCCCOO",
+        "OACCCCAAO...OOOOOFFFFFOOOOO...OAACCCCCO",
+        "OACCCAAAO..OEEEEOFFFFEOEEEEO..OAAACCCCO",
+        "OOCACAAO..OEEEEEEOOOOOEEEEEEO.OAAACACOO",
+        ".OCOCAAO..OEEEEEEEEEEEEEEEEEBO.OAACOCO.",
+        ".OOOCCO..OEEEEEEEEEEEEEEEEEEEAO.OCCOOO.",
+        "....OOO..OEEECEEEEEEEEEEECEEEAO.OOO....",
+        "........OEEEECEEEEEEEEEEECEEEEOO.......",
+        "........OEEEOOOBEEEEEEEEOOOEEEOO.......",
+        ".......OEEEOFFFOEEEEEEEOFFFOEEEOO......",
+        ".......OEEOFFFFFOEEEEEOFFFFFOEEAO......",
+        ".......OEEOFFFFFOEEEEEOFFFFFOEEOO......",
+        "........OOOFFFFFOOOOOOOFFFFBOOOO.......",
+        "...........OOOOO.......OOOOO..........."
+      ],
+      "roleTokens": {
+        "hairDark": [
+          "A"
+        ],
+        "hairMid": [
+          "B"
+        ],
+        "hairHi": [
+          "C"
+        ],
+        "sweater": [
+          "E"
+        ],
+        "skin": [
+          "F"
+        ]
+      },
+      "headgear": {
+        "enabled": true,
+        "leftX": 4,
+        "rightX": 34,
+        "archY": 2,
+        "earY": 20
+      }
+    },
+    {
+      "id": "glasses",
+      "w": 31,
+      "h": 47,
+      "eyeCenterX": 15,
+      "eyeCenterY": 26,
+      "chinY": 34,
+      "crownY": 7,
+      "isDLC": false,
+      "providerHints": [
+        "cx"
+      ],
+      "matchKeywords": [],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#542f34",
+        "B": "#6e4b4a",
+        "C": "#7a869e",
+        "D": "#97564e",
+        "E": "#ddbcac",
+        "F": "#fbd7bf"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          10,
+          25
+        ],
+        [
+          10,
+          26
+        ],
+        [
+          10,
+          27
+        ],
+        [
+          20,
+          25
+        ],
+        [
+          20,
+          26
+        ],
+        [
+          20,
+          27
+        ]
+      ],
+      "waitingEyes": [
+        [
+          10,
+          24
+        ],
+        [
+          10,
+          25
+        ],
+        [
+          10,
+          26
+        ],
+        [
+          20,
+          24
+        ],
+        [
+          20,
+          25
+        ],
+        [
+          20,
+          26
+        ]
+      ],
+      "idleEyes": [
+        [
+          9,
+          27
+        ],
+        [
+          10,
+          27
+        ],
+        [
+          11,
+          27
+        ],
+        [
+          19,
+          27
+        ],
+        [
+          20,
+          27
+        ],
+        [
+          21,
+          27
+        ]
+      ],
+      "rows": [
+        "............OOOOOO.............",
+        "..........OODDDDDDOO...........",
+        ".........ODDDDDDDDADO..........",
+        "........ODDDDDDDDDADDO.........",
+        "........ODDDDDDDDADDDAO........",
+        "........ODDDDDDAADDDDAO........",
+        "........ODDOOOOOOOOAAOO........",
+        "........OOODDDDDDDDOOOO........",
+        "......OODDDDDDDDDDDDDDDOO......",
+        ".....ODDDDDDDDDDDDDDDDDDAO.....",
+        "....ODDDDDBAADDDDDAADDDDDDO....",
+        "...ODDDDDDADDDDDDDDDADDDDDAO...",
+        "..ODDDDAAADDDDDDDDDDDADDDDDOO..",
+        "..ODDDADDDDDDDDDDDDDDDADDDDAO..",
+        ".ODDDADDDDDDDDDDDDDDDDDADDDBOO.",
+        ".ODDDADDDDADDDDDBDDDDDDADDDAAO.",
+        "ODDDADDDDDADDDDDADDDDDDDADDAAO.",
+        "ODDDADDDDDODDDDDADDDDDDDADBAAO.",
+        "ODDADDDDDAODDDDDAADDDDDDABAAAAO",
+        "ODDADDDDDOFODDDDOODDDDDDDAAAAAO",
+        "ODDADDDDOFFOBDDDOFODDDDDDAAAAAO",
+        "ODAADDDOCFFFOBDDOFEOBDDDDDAAAAO",
+        "OBAADDOOFFFFFOODOFFFOODDDDAAAAO",
+        "OAAADAFOOOOOOFFFFFOOOOOOFDAAAOO",
+        ".OAADOOFFFFFFOFFFOFFFFFFODAAAO.",
+        "..OADOOFFFFFFOOOOOFFFFFFODAOOO.",
+        ".OFADOOFFFFFFOFFFOFFFFFFODAFO..",
+        ".OFADOOFFFFFFOFFFOFFFFFFODAFO..",
+        ".OFADOOFFFFFFOFFFOFFFFFFODAFO..",
+        "..OODOFOOOOOOFFFFFOOOOOOFDAO...",
+        "...ODAFOOOOOFFFFFFOOOOOFADO....",
+        "...ODAOFFFFFFFFFFFFFFFFOODO....",
+        "...ODOOOEFFFFFFFFFFFFEOOODO....",
+        "....OO..OOOOFFFFFFFOOO..OAO....",
+        ".....OO.....OOOOOOO....OO......",
+        "........OOOOOFFFFFOOOOO........",
+        ".......OACCCOFFFFOOCCCO........",
+        "......OACCCCCOOOOOCCCCCO.......",
+        "......OCCCCCCCCCCCCCCCCCO......",
+        ".....OCCCCCCCCCCCCCCCCCCCO.....",
+        ".....OCCCBCCCCCCCCCCCBCCCO.....",
+        "....OCCCCBCCCCCCCCCCCBCCCCO....",
+        "....OCCCOOOCCCCCCCCAOOOCCCO....",
+        "...OCCCOFFFOCCCCCCBOFFFOCCCO...",
+        "...OCCOFFFFFOCCCCCOFFFFFCCCO...",
+        "...OCCOFFFFFOCCCCAOFFFFFOCOO...",
+        "....OOOOBBBOOOOOOOOOBBBOOOO...."
+      ],
+      "roleTokens": {
+        "hairDark": [
+          "A"
+        ],
+        "hairMid": [
+          "B"
+        ],
+        "hairHi": [
+          "D"
+        ],
+        "sweater": [
+          "C"
+        ],
+        "skin": [
+          "F"
+        ]
+      },
+      "headgear": {
+        "enabled": true,
+        "leftX": 2,
+        "rightX": 28,
+        "archY": 8,
+        "earY": 25
+      }
+    },
+    {
+      "id": "cat",
+      "w": 37,
+      "h": 46,
+      "eyeCenterX": 18,
+      "eyeCenterY": 23,
+      "chinY": 32,
+      "crownY": 6,
+      "isDLC": false,
+      "providerHints": [
+        "ag"
+      ],
+      "matchKeywords": [],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#403542",
+        "B": "#4a404d",
+        "D": "#61596a",
+        "E": "#a9b9a3",
+        "F": "#eecfb7",
+        "G": "#fcd9bf"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          14,
+          22
+        ],
+        [
+          14,
+          23
+        ],
+        [
+          14,
+          24
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          22,
+          23
+        ],
+        [
+          22,
+          24
+        ]
+      ],
+      "waitingEyes": [
+        [
+          14,
+          21
+        ],
+        [
+          14,
+          22
+        ],
+        [
+          14,
+          23
+        ],
+        [
+          22,
+          21
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          22,
+          23
+        ]
+      ],
+      "idleEyes": [
+        [
+          13,
+          24
+        ],
+        [
+          14,
+          24
+        ],
+        [
+          15,
+          24
+        ],
+        [
+          21,
+          24
+        ],
+        [
+          22,
+          24
+        ],
+        [
+          23,
+          24
+        ]
+      ],
+      "rows": [
+        ".....................................",
+        ".....................................",
+        ".....................................",
+        ".....................................",
+        ".............OOOOOOOOOOO.............",
+        "............OBBBBBBBBBBBO............",
+        "...........OBBBBBBBBBBBBBO...........",
+        "...........OBBBBBBBBBBBBBOO..........",
+        ".........OOBBBBBBBBBBBBBBBBO.........",
+        "........OBBBBBBBBBBBBBBBBBBBO........",
+        "......OBABBBBBBOBBBBBBBBBBBBO........",
+        ".....OOBBBBBBBOBBBBBBBBBBBBBBO.......",
+        "......OBBBBBBBOBBBBBBBBBBBBBBBO......",
+        "......OBBBBBBBOBBBBBBAABBBBBBBO......",
+        ".....OABBBBBBBOBBBBBBAABBBBBBBO......",
+        ".....OBBBOBBBOOBBBBBBAABBBBOBBBO.....",
+        ".....OBBBOBBBOEOBBBBBAOOBBBOABBO.....",
+        "....OOBBBOBBBOGOBBBBBAAABBBBOBBOO....",
+        "....OBBBBOBBO.GOBBBBBAEAOBBBOBBBO....",
+        "....OBOBBOBBOGGOOBBBBOFG.OBBOBBBO....",
+        "....OBOBBOAOFGGGOOBBBFGGGFOBOBBBO....",
+        "....OBOBBOOEGGGGFEOOOGGGGGEOOBBBO....",
+        "....OBOBBOGGGGGGGGGFGGGGGGGFOBBBO....",
+        "....OOOBBOGGGGGGGGGGGGGGGGGGOBBBO....",
+        "....OOOBBOGGGGGGGGGGGGGGGGGGOBBBO....",
+        "....OOOBBOGGGGGGGGGGGGGGGGGGOBBBO....",
+        "....OOOBBO.GGGGGGGGGGGGGGGGEOBBBO....",
+        "....OOOBBBOGGGGGGGGGGGGGGGGOBBBBO....",
+        "....OOOBBBOGGGGGGGGGGGGGGGGOBBBOO....",
+        "..OOOOOOBBOOGGGGGGGGGGGGGGOOBBBOOOOO.",
+        "...OOOOOBBOOOGGGGGGGGGGGGOOOBBOOOOO..",
+        "....OOOOOBOOOOOOGGGGGGOOOO.OBBOOOO...",
+        ".....OO.OOO....OOOOOOOO....OOO..O....",
+        "............OOOOGGGGGFOOOO...........",
+        "...........OEEEOOGGGGOEEEEO..........",
+        "..........OEEEEEOOOOOEEEEEEO.........",
+        ".........OEEEEEEEEEEEEEEEEEEO........",
+        "........OEEEEEEEEEEEEEEEEEEEEO.......",
+        "........OEEEDEEEEEEEEEEEEDEEEO.......",
+        ".......OEEEEDEEEEEEEEEEEEDEEEEO......",
+        ".......OEEEDOOOEEEEEEEEOOOOEEEO......",
+        "......OEEEOOGGFOEEEEEEODGFEOEEEO.....",
+        "......OEEEOGGGGGOEEEEBDGGGGFOEEO.....",
+        "......OEEEOGGGGGOEEEEBEGGGGFOEEO.....",
+        ".......OOOOGGGGOOOOOOOOGGGGOOOO......",
+        "...........OOOOO.......OOOO.........."
+      ],
+      "roleTokens": {
+        "hairDark": [
+          "A"
+        ],
+        "hairMid": [
+          "B"
+        ],
+        "hairHi": [],
+        "sweater": [
+          "E"
+        ],
+        "skin": [
+          "F",
+          "G"
+        ]
+      },
+      "headgear": {
+        "enabled": true,
+        "leftX": 3,
+        "rightX": 33,
+        "archY": 5,
+        "earY": 22
+      }
+    },
+    {
+      "id": "hairpin",
+      "w": 37,
+      "h": 40,
+      "eyeCenterX": 18,
+      "eyeCenterY": 19,
+      "chinY": 27,
+      "crownY": 2,
+      "isDLC": false,
+      "providerHints": [
+        "cx"
+      ],
+      "matchKeywords": [],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#3c2c36",
+        "B": "#583f45",
+        "C": "#7c88a0",
+        "D": "#c3aca0",
+        "E": "#fcd8bf"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          14,
+          18
+        ],
+        [
+          14,
+          19
+        ],
+        [
+          14,
+          20
+        ],
+        [
+          22,
+          18
+        ],
+        [
+          22,
+          19
+        ],
+        [
+          22,
+          20
+        ]
+      ],
+      "waitingEyes": [
+        [
+          14,
+          17
+        ],
+        [
+          14,
+          18
+        ],
+        [
+          14,
+          19
+        ],
+        [
+          22,
+          17
+        ],
+        [
+          22,
+          18
+        ],
+        [
+          22,
+          19
+        ]
+      ],
+      "idleEyes": [
+        [
+          13,
+          20
+        ],
+        [
+          14,
+          20
+        ],
+        [
+          15,
+          20
+        ],
+        [
+          21,
+          20
+        ],
+        [
+          22,
+          20
+        ],
+        [
+          23,
+          20
+        ]
+      ],
+      "rows": [
+        "..............OOOOOOOO...............",
+        "............OOABBBBBBBOOO............",
+        "..........OOBBBBBBBBBBBBBOO..........",
+        "..........OBBBBBBBBBBBBBBBBO.........",
+        ".........OBBBBBOBBBBBBBBBBBBO........",
+        "........OBBBBBOABBBBBBABBBBBBO.......",
+        ".......OBBBBABBBBBBBBBBABBBBBBO......",
+        "......OBBBBOBBBBBBBBBBBBOABBBBO......",
+        "......OBBBOBBBBOBBBBBBBBBBABBBBO.....",
+        ".....OBBBBOBBBBABBBBBABBBBABBOBO.....",
+        ".....OBBBOBBBBBABBBBBOBBBBBOOEOBO....",
+        ".....OBBBOBBBBOOBBBBBOBBBBOEEEOBO....",
+        "....OBBBOBBBBBOOBBBBAOOBODEEOOBBO....",
+        "....OBBBOBBBBOOBBBBBAEBAOEEOOBBBO....",
+        "....OBBBOBBBBOOBBBBBOEEOOOABBBBBAO...",
+        "....OBBOBBBBOEOBOBBOEEEEEOBBBABBBO...",
+        "...OBBBOBBBOEEOOOBOCEEEEEEOBBOBBBBO..",
+        "...OBBOBBBODEEEEOOEEEEEEEEEOBOBBBBO..",
+        "..OBBBOOOOOEEEEDEEEEEEEEEEEOBOOBBBBO.",
+        "..OBBBOOOBOEEEEDEEEEEEEEEEEOBOEOBBBO.",
+        "..OBBAOEOBOEEEEEEEEEEEEEEEEOBOEOOBBO.",
+        "...OBOOEOBOEEEEEEEEEEEEEEEOOBOEOBBOO.",
+        "..OBBAOOOBBEEEEEEEEEEEEEEEOBBOOABBO..",
+        "OOBBBAAOBBBEEEEEEEEEEEEEEEOBBOOABBOO.",
+        "OBBBAAAOBBBOEEEEEEEEEEEEEDOBBBOABBBBO",
+        "OBBAAAOBBBOOOOEEEEEEEEEEOOOBBBBOABBBO",
+        ".OBOAOBBBBOAAOOOEEEEEEOOOAAOBBBAOBBOO",
+        "..OOAOBBBOAAAAAAOOOOOOAAAAAAOBBAOBBO.",
+        "...OAOOBBOOAOOOOEEEEEOOOOOAOOBBOABO..",
+        "...OOO.OBBOOCCCCOEEEEOCCCCOOBBOOOO...",
+        "....O...OOOCCCCCCOOOOCCCCCCOOO..O....",
+        "..........OCCCCCCCCCCCCCCCCO.........",
+        ".........OCCCBCCCCCCCCCCBCCCO........",
+        ".........OCCCBCCCCCCCCCCBCCCO........",
+        "........OCCCCBCCCCCCCCCCBCCCCO.......",
+        "........OCCCOOOOCCCCCCBOOOACCO.......",
+        ".......OCCBOEEEEOCCCCODEEEDOCCO......",
+        ".......OCCOEEEEEOCCCCOEEEEEOCCO......",
+        "........OOODEEEDOOOOOOCEEEAOOO.......",
+        "...........OOOOO......OOOOO.........."
+      ],
+      "roleTokens": {
+        "hairDark": [
+          "A"
+        ],
+        "hairMid": [
+          "B"
+        ],
+        "hairHi": [],
+        "sweater": [
+          "C"
+        ],
+        "skin": [
+          "E"
+        ]
+      },
+      "headgear": {
+        "enabled": true,
+        "leftX": 4,
+        "rightX": 32,
+        "archY": 2,
+        "earY": 19
+      }
+    },
+    {
+      "id": "beanie",
+      "w": 33,
+      "h": 45,
+      "eyeCenterX": 16,
+      "eyeCenterY": 23,
+      "chinY": 31,
+      "crownY": 4,
+      "isDLC": false,
+      "providerHints": [
+        "cc"
+      ],
+      "matchKeywords": [],
+      "palette": {
+        "O": "#1a1626",
+        "A": "#3f303a",
+        "B": "#534d62",
+        "C": "#634240",
+        "D": "#8b6f63",
+        "E": "#b17e66",
+        "F": "#eaa283",
+        "G": "#f8d0b5",
+        "H": "#fcd8bf"
+      },
+      "eyeToken": "O",
+      "workingEyes": [
+        [
+          12,
+          22
+        ],
+        [
+          12,
+          23
+        ],
+        [
+          12,
+          24
+        ],
+        [
+          20,
+          22
+        ],
+        [
+          20,
+          23
+        ],
+        [
+          20,
+          24
+        ]
+      ],
+      "waitingEyes": [
+        [
+          12,
+          21
+        ],
+        [
+          12,
+          22
+        ],
+        [
+          12,
+          23
+        ],
+        [
+          20,
+          21
+        ],
+        [
+          20,
+          22
+        ],
+        [
+          20,
+          23
+        ]
+      ],
+      "idleEyes": [
+        [
+          11,
+          24
+        ],
+        [
+          12,
+          24
+        ],
+        [
+          13,
+          24
+        ],
+        [
+          19,
+          24
+        ],
+        [
+          20,
+          24
+        ],
+        [
+          21,
+          24
+        ]
+      ],
+      "rows": [
+        ".............OOOOOOOO............",
+        "...........OOBBBBABBBOOO.........",
+        ".......OOOOBBBBBBABBBBABOOO......",
+        ".......OBBBABBBBBABBBBABBBBO.....",
+        ".....OOBBBBBBBBBBABBBBBABBBO.....",
+        "....OBBBBBABBBAAOAOABBBABBBBO....",
+        "....OBBBBBOOOABBBBBAOOOOBBBBBO...",
+        "...OBBBOOABBBABBBBBABBBAAOOBBO...",
+        "...OBBOBBABBBABBBBBABBBBABBOBBO..",
+        "..OOOABBBABBBABBBBBABBBBABBBAOO..",
+        "..OBBABBBABBBABBBBBABBBBABBBABOO.",
+        ".OBBBABBBABBBOOOOOOOBBBBABBBABBO.",
+        ".OBBBABBBOOOOEEEEEEAOOOOBBBBABBBO",
+        "OBBBBABOOOEEEEEEEEEEECEEOOBBABBBO",
+        "OBBBBAOOEEECEEEEEEEEECEEEEOOABBBO",
+        "OBBBOOEEEECAEEEEEEEEEAEEEEECOOBBO",
+        "OBBOEEEEEEAAEEEEEEEEEAEEEEECEOABO",
+        "OBOEECEEEAHHCEEEECEEAAEEEEECEEOBO",
+        "OOEEECEEEAHHOEEEECEEAHAEEEECEEAOO",
+        ".OEEECEEAHHHHAEEEAAOHHHAEEECEEAO.",
+        "OOEEEEAEAHHHHHAAEEAHHHHHAECEEECO.",
+        "OEECEEAAHHHHHHHHOAAHHHHHHACEEDEO.",
+        "OEAAEEAHHHHHHHHHHHHHHHHHHHAEEAEEO",
+        ".AOOEEAHHHHHHHHHHHHHHHHHHCAEEOAO.",
+        ".O.OAEEAHHHHHHHHHHHHHHHHHAEEAOOO.",
+        "...OHAOAHHHHHHHHHHHHHHHHHAAOOO...",
+        "...ODHADHHHHHHHHHHHHHHHHHOGHOO...",
+        "....OOOOHHHHHHHHHHHHHHHHOOOOO....",
+        ".......OAHHHHHHHHHHHHHHGAO.......",
+        "........OOOHHHHHHHHHHHOOO........",
+        "..........OOOHHHHHHHOOO..........",
+        ".............OOOOOOO.............",
+        ".........OOOOOGHHGHOOOOO.........",
+        "........OFFFFOHHGHCOFFFEO........",
+        ".......OFFFFFFOOOOOFFFFFFO.......",
+        ".......OFFFFFFFFFFFFFFFFFO.......",
+        ".....OOFFFFFFFFFFFFFFFFFFFO......",
+        ".....OOFFFDFFFFFFFFFFFCFFFO......",
+        ".....OFFFFCFFFFFFFFFFFCFFFFO.....",
+        ".....OFFFOOOFFFFFFFFFOOOFFFO.....",
+        "....OFFFOGHGOFFFFFFFOHHHOFFFO....",
+        "...OOFFOHHHHHOFFFFFOHHHHHOFFO....",
+        "...OOFFOGHHHHOFFFFFOGHHHHOFFO....",
+        ".....OOOHHHHBOOOOOOOHHHHOOOO.....",
+        "........OOOOO.......OOOOO........"
+      ],
+      "roleTokens": {
+        "hairDark": [
+          "C"
+        ],
+        "hairMid": [
+          "D"
+        ],
+        "hairHi": [
+          "E"
+        ],
+        "sweater": [
+          "F"
+        ],
+        "skin": [
+          "G",
+          "H"
+        ]
+      },
+      "headgear": {
+        "enabled": false,
+        "leftX": 0,
+        "rightX": 0,
+        "archY": 0,
+        "earY": 0
+      }
+    }
+  ]
+}

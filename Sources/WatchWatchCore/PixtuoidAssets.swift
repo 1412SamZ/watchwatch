@@ -261,3 +261,333 @@ public final class PixtuoidSpritePack: @unchecked Sendable {
         return sprite.frames[index % sprite.frames.count]
     }
 }
+
+public struct ChibiRoleTokens: Codable, Sendable {
+    public let hairDark: [String]
+    public let hairMid: [String]
+    public let hairHi: [String]
+    public let sweater: [String]
+    public let skin: [String]
+}
+
+public struct ChibiHeadgearAnchor: Codable, Sendable {
+    public let enabled: Bool
+    public let leftX: Int
+    public let rightX: Int
+    public let archY: Int
+    public let earY: Int
+}
+
+public enum ChibiEyeStyle: String, Codable, Sendable, CaseIterable {
+    case dot     // 细竖豆豆眼 | |
+    case round   // 圆润小豆眼 ▪ ▪
+    case sleepy  // 微困半眯眼 ┬ ┬
+    case smile   // 极简弯笑眼 ◠ ◠
+}
+
+public enum ChibiHeadgearStyle: String, Codable, Sendable, CaseIterable {
+    case none
+    case studio
+    case catEars
+}
+
+public struct ChibiPalettePresets: Sendable {
+    public static let hairRamps: [(RGBA8, RGBA8, RGBA8)] = [
+        (RGBA8(hex: 0x512d31), RGBA8(hex: 0x8c5247), RGBA8(hex: 0xa66758)), // chestnut
+        (RGBA8(hex: 0x42283a), RGBA8(hex: 0x674054), RGBA8(hex: 0x815267)), // plum
+        (RGBA8(hex: 0x2f2c3a), RGBA8(hex: 0x484556), RGBA8(hex: 0x5e5b6e)), // charcoal
+        (RGBA8(hex: 0x5c4338), RGBA8(hex: 0x94705c), RGBA8(hex: 0xb08b72)), // milktea
+        (RGBA8(hex: 0x343f56), RGBA8(hex: 0x4d617f), RGBA8(hex: 0x687e9e)), // slate
+        (RGBA8(hex: 0x663d49), RGBA8(hex: 0x9e6574), RGBA8(hex: 0xbd8390)), // sakura
+    ]
+
+    public static let sweaters: [RGBA8] = [
+        RGBA8(hex: 0x9eb59c), // mint
+        RGBA8(hex: 0x788ba6), // slate
+        RGBA8(hex: 0xe59f7e), // apricot
+        RGBA8(hex: 0x9b8db5), // lilac
+        RGBA8(hex: 0xc7beb2), // oat
+        RGBA8(hex: 0x7ba09c), // sage
+    ]
+
+    public static let skins: [RGBA8] = [
+        RGBA8(hex: 0xfcd8bf), // peach
+        RGBA8(hex: 0xf8e2d0), // cream
+        RGBA8(hex: 0xecc3a1), // wheat
+    ]
+
+    public static let gearPalettes: [(RGBA8, RGBA8, RGBA8)] = [
+        (RGBA8(hex: 0x302b3c), RGBA8(hex: 0x4a445c), RGBA8(hex: 0x6c6480)), // charcoal
+        (RGBA8(hex: 0x948a82), RGBA8(hex: 0xc4bcb2), RGBA8(hex: 0xe8e0d6)), // cream
+        (RGBA8(hex: 0x6c4252), RGBA8(hex: 0x9c6276), RGBA8(hex: 0xcc94a6)), // sakura
+        (RGBA8(hex: 0x364862), RGBA8(hex: 0x546c8c), RGBA8(hex: 0x7e9abc)), // slate
+        (RGBA8(hex: 0x385850), RGBA8(hex: 0x588276), RGBA8(hex: 0x84b0a2)), // mint
+    ]
+}
+
+public struct ChibiLook: Equatable, Sendable {
+    public let hairIndex: Int
+    public let sweaterIndex: Int
+    public let skinIndex: Int
+    public let eyeStyle: ChibiEyeStyle
+    public let headgear: ChibiHeadgearStyle
+    public let gearPaletteIndex: Int
+
+    public var cacheKey: String {
+        "\(hairIndex)-\(sweaterIndex)-\(skinIndex)-\(eyeStyle.rawValue)-\(headgear.rawValue)-\(gearPaletteIndex)"
+    }
+
+    /// Deterministic per-agent procedural mix-and-match look (same agent stays the same companion!).
+    public static func resolve(for agentId: UInt64, character: ChibiCharacterData) -> ChibiLook {
+        if character.isDLC {
+            return ChibiLook(hairIndex: 0, sweaterIndex: 0, skinIndex: 0, eyeStyle: .dot, headgear: .none, gearPaletteIndex: 0)
+        }
+        // SplitMix64 hash so sequential IDs still scatter evenly across hair/sweater/eyes/headgear.
+        var z = agentId &+ 0x9e3779b97f4a7c15
+        z = (z ^ (z >> 30)) &* 0xbf58476d1ce4e5b9
+        z = (z ^ (z >> 27)) &* 0x94d049bb133111eb
+        z = z ^ (z >> 31)
+
+        let hairIdx = Int(z % UInt64(ChibiPalettePresets.hairRamps.count))
+        let sweaterIdx = Int((z >> 8) % UInt64(ChibiPalettePresets.sweaters.count))
+        let skinIdx = Int((z >> 16) % UInt64(ChibiPalettePresets.skins.count))
+        // Hard rule (art-rubric): glasses interior is 5x5 -> lock strictly to thin 1x3 `.dot` eyes!
+        let eyeStyle: ChibiEyeStyle = (character.id == "glasses")
+            ? .dot
+            : ChibiEyeStyle.allCases[Int((z >> 24) % UInt64(ChibiEyeStyle.allCases.count))]
+
+        let headgear: ChibiHeadgearStyle
+        if character.headgear?.enabled == true {
+            let roll = Int((z >> 32) % 10)
+            if roll < 4 { headgear = .none }
+            else if roll < 7 { headgear = .studio }
+            else { headgear = .catEars }
+        } else {
+            headgear = .none
+        }
+        let gearIdx = Int((z >> 40) % UInt64(ChibiPalettePresets.gearPalettes.count))
+        return ChibiLook(
+            hairIndex: hairIdx,
+            sweaterIndex: sweaterIdx,
+            skinIndex: skinIdx,
+            eyeStyle: eyeStyle,
+            headgear: headgear,
+            gearPaletteIndex: gearIdx
+        )
+    }
+}
+
+public struct ChibiCharacterData: Codable, Sendable, Identifiable {
+    public let id: String
+    public let displayName: String?
+    public let tagline: String?
+    public let w: Int
+    public let h: Int
+    public let eyeCenterX: Int
+    public let eyeCenterY: Int
+    public let chinY: Int
+    public let crownY: Int
+    public let isDLC: Bool
+    public let providerHints: [String]
+    public let matchKeywords: [String]
+    public let palette: [String: String]
+    public let eyeToken: String
+    public let leftEyeHex: String?
+    public let rightEyeHex: String?
+    public let workingEyes: [[Int]]
+    public let waitingEyes: [[Int]]
+    public let idleEyes: [[Int]]
+    public let rows: [String]
+    public let roleTokens: ChibiRoleTokens?
+    public let headgear: ChibiHeadgearAnchor?
+
+    public var isValidGrid: Bool {
+        w > 0 && h > 0 && rows.count == h && rows.allSatisfy { $0.count == w }
+    }
+
+    public var resolvedTitle: String { displayName ?? id }
+}
+
+public struct ChibiCharacterBundle: Codable, Sendable {
+    public let schemaVersion: Int
+    public let packName: String
+    public let license: String
+    public let characters: [ChibiCharacterData]
+}
+
+public final class ChibiCharacterPack: @unchecked Sendable {
+    public let baseCharacters: [ChibiCharacterData]
+    public let dlcCharacters: [ChibiCharacterData]
+
+    public var allCharacters: [ChibiCharacterData] {
+        baseCharacters + dlcCharacters
+    }
+
+    public init(baseCharacters: [ChibiCharacterData], dlcCharacters: [ChibiCharacterData] = []) {
+        self.baseCharacters = baseCharacters.filter { !$0.isDLC && $0.isValidGrid }
+        self.dlcCharacters = dlcCharacters.filter { $0.isDLC && $0.isValidGrid }
+    }
+
+    public static func load(baseURL: URL, dlcURLs: [URL] = []) throws -> ChibiCharacterPack {
+        let decoder = JSONDecoder()
+        let baseData = try Data(contentsOf: baseURL)
+        let baseBundle = try decoder.decode(ChibiCharacterBundle.self, from: baseData)
+        var dlcs: [ChibiCharacterData] = []
+        var seenDLCIds: Set<String> = []
+        for url in dlcURLs {
+            if let data = try? Data(contentsOf: url),
+               let bundle = try? decoder.decode(ChibiCharacterBundle.self, from: data),
+               bundle.schemaVersion == 1 {
+                for ch in bundle.characters where ch.isDLC && ch.isValidGrid && seenDLCIds.insert(ch.id).inserted {
+                    dlcs.append(ch)
+                }
+            }
+        }
+        return ChibiCharacterPack(
+            baseCharacters: baseBundle.characters,
+            dlcCharacters: dlcs
+        )
+    }
+
+    public static func loadFromBundle(_ bundle: Bundle = .main) -> ChibiCharacterPack? {
+        guard let baseURL = bundle.url(forResource: "characters", withExtension: "json") else {
+            return nil
+        }
+        let extraJSONs = (bundle.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? [])
+            .filter { url in
+                let name = url.lastPathComponent
+                return name != "sprites.json" && name != "characters.json"
+            }
+            .sorted { a, b in
+                // Prefer the unified showcase pack first so ids stay deterministic.
+                if a.lastPathComponent == "ai_girls_showcase.json" { return true }
+                if b.lastPathComponent == "ai_girls_showcase.json" { return false }
+                return a.lastPathComponent < b.lastPathComponent
+            }
+        return try? load(baseURL: baseURL, dlcURLs: extraJSONs)
+    }
+
+    /// Loads the bundled figurine showcase pack (`ai_girls_showcase.json`).
+    /// Falls back cleanly to base + installed DLC if absent.
+    public static func loadShowcaseFromBundle(_ bundle: Bundle = .main) -> [ChibiCharacterData] {
+        if let url = bundle.url(forResource: "ai_girls_showcase", withExtension: "json"),
+           let data = try? Data(contentsOf: url),
+           let decoded = try? JSONDecoder().decode(ChibiCharacterBundle.self, from: data) {
+            let valid = decoded.characters.filter { $0.isValidGrid }
+            if !valid.isEmpty {
+                return valid
+            }
+        }
+        return loadFromBundle(bundle)?.allCharacters ?? []
+    }
+
+    private static func splitMix64(_ value: UInt64) -> UInt64 {
+        var z = value &+ 0x9e3779b97f4a7c15
+        z = (z ^ (z >> 30)) &* 0xbf58476d1ce4e5b9
+        z = (z ^ (z >> 27)) &* 0x94d049bb133111eb
+        return z ^ (z >> 31)
+    }
+
+    private static func stableIdHash(_ text: String) -> UInt64 {
+        var h: UInt64 = 14695981039346656037
+        for byte in text.utf8 {
+            h ^= UInt64(byte)
+            h = h &* 1099511628211
+        }
+        return splitMix64(h)
+    }
+
+    private static func matchesDLC(_ agent: AgentSnapshot, dlc: ChibiCharacterData) -> Bool {
+        let prefix = agent.sourcePrefix.lowercased()
+        let sourceLower = agent.source.lowercased()
+        let sourceTokens = Set(sourceLower.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        let haystack = "\(sourceLower) \(agent.deskTitle) \(agent.cwdBasename ?? "")".lowercased()
+        for rawKw in dlc.matchKeywords {
+            let kw = rawKw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if kw.isEmpty { continue }
+            if kw.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) && kw.count <= 2 {
+                // Short provider prefixes (`cc`, `cx`, `ag`) match exact sourcePrefix/tokens only,
+                // preventing false positives like "image-generator" matching "ag".
+                if prefix == kw || sourceTokens.contains(kw) {
+                    return true
+                }
+            } else if haystack.contains(kw) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Assigns DLC and original base characters to agents.
+    /// - Pass 1 (exact model/keyword match): every agent matching an enabled DLC's keywords gets that DLC.
+    /// - Pass 2 (`allowDLCForUnmatched == true`): remaining enabled DLCs join the random pool for unmatched
+    ///   agents with equal priority among themselves and strictly higher priority than original base characters.
+    /// - Pass 3: remaining unmatched agents rotate deterministically through original base characters.
+    public func assignCharacters(
+        for agents: [AgentSnapshot],
+        enabledDLCIds: Set<String> = [],
+        allowDLCForUnmatched: Bool = false,
+        extraDLCs: [ChibiCharacterData] = []
+    ) -> [ChibiCharacterData?] {
+        guard !agents.isEmpty else { return [] }
+        var assigned: [ChibiCharacterData?] = Array(repeating: nil, count: agents.count)
+
+        var seenIds: Set<String> = []
+        let enabledDLCs = (dlcCharacters + extraDLCs).filter { ch in
+            ch.isDLC && ch.isValidGrid && enabledDLCIds.contains(ch.id) && seenIds.insert(ch.id).inserted
+        }
+
+        // Pass 1: exact provider/keyword match for all enabled DLCs.
+        var usedDLCIds: Set<String> = []
+        if !enabledDLCs.isEmpty {
+            for idx in agents.indices {
+                let agent = agents[idx]
+                let matches = enabledDLCs.filter { Self.matchesDLC(agent, dlc: $0) }
+                if !matches.isEmpty {
+                    let pick = matches[Int(Self.splitMix64(agent.id ^ 0xD1C0_0001) % UInt64(matches.count))]
+                    assigned[idx] = pick
+                    usedDLCIds.insert(pick.id)
+                }
+            }
+        }
+
+        // Pass 2: optional high-priority equal pool for enabled DLCs on unmatched agents.
+        if allowDLCForUnmatched && !enabledDLCs.isEmpty {
+            var remainingPool = enabledDLCs.filter { !usedDLCIds.contains($0.id) }
+            let unmatchedOrder = agents.indices
+                .filter { assigned[$0] == nil }
+                .sorted { a, b in
+                    let ha = Self.splitMix64(agents[a].id ^ 0xA5A5_5A5A_1234_5678)
+                    let hb = Self.splitMix64(agents[b].id ^ 0xA5A5_5A5A_1234_5678)
+                    return ha != hb ? ha < hb : a < b
+                }
+            for idx in unmatchedOrder {
+                guard !remainingPool.isEmpty else { break }
+                let seed = Self.splitMix64(agents[idx].id ^ Self.stableIdHash("unmatched-dlc-pool"))
+                let pickPos = Int(seed % UInt64(remainingPool.count))
+                assigned[idx] = remainingPool.remove(at: pickPos)
+            }
+        }
+
+        // Pass 3: deterministic agent-ID-seeded base assignment (avoids fixed baseCharacters[0]
+        // on single-agent snapshots and keeps page neighbors distinct when possible).
+        guard !baseCharacters.isEmpty else { return assigned }
+        var usedBaseIndices: Set<Int> = []
+        for idx in 0..<agents.count where assigned[idx] == nil {
+            let start = Int(Self.splitMix64(agents[idx].id ^ 0xBA5E_0001) % UInt64(baseCharacters.count))
+            var chosen = start
+            if usedBaseIndices.count < baseCharacters.count {
+                for step in 0..<baseCharacters.count {
+                    let candidate = (start + step) % baseCharacters.count
+                    if !usedBaseIndices.contains(candidate) {
+                        chosen = candidate
+                        break
+                    }
+                }
+            }
+            usedBaseIndices.insert(chosen)
+            assigned[idx] = baseCharacters[chosen]
+        }
+        return assigned
+    }
+}

@@ -146,6 +146,165 @@ final class WatchWatchCoreTests: XCTestCase {
         XCTAssertNotNil(pack.frame("token_tower@4x", index: 2))
     }
 
+    func testChibiBaseAndDLCPackHardGates() throws {
+        let baseURL = repoRoot().appendingPathComponent("Assets/ChibiSprites/characters.json")
+        let dlcURL = repoRoot().appendingPathComponent("Assets/ChibiDLC/ai_girls_showcase.json")
+        let chibiPack = try ChibiCharacterPack.load(baseURL: baseURL, dlcURLs: [dlcURL])
+
+        XCTAssertEqual(chibiPack.baseCharacters.count, 6)
+        XCTAssertEqual(chibiPack.dlcCharacters.count, 16)
+        XCTAssertTrue(chibiPack.baseCharacters.allSatisfy { !$0.isDLC })
+        XCTAssertTrue(chibiPack.dlcCharacters.allSatisfy { $0.isDLC })
+        for ch in chibiPack.allCharacters {
+            XCTAssertTrue(ch.isValidGrid, "\(ch.id) failed grid validation")
+            XCTAssertLessThanOrEqual(ch.palette.count, 12, "\(ch.id) exceeded 12-color pixel cap")
+            for eyeList in [ch.workingEyes, ch.waitingEyes, ch.idleEyes] {
+                XCTAssertEqual(eyeList.count, 6, "\(ch.id) expected 6 symmetric eye pixels")
+                let xs = eyeList.map { $0[0] }
+                if let mn = xs.min(), let mx = xs.max() {
+                    XCTAssertLessThanOrEqual(abs(Double(mn + mx) / 2.0 - Double(ch.eyeCenterX)), 0.5)
+                }
+            }
+        }
+
+        // RV-R2 #4: ChibiCharacterPack.init enforces base/DLC separation directly.
+        let sampleBase = try XCTUnwrap(chibiPack.baseCharacters.first)
+        let sampleDLC = try XCTUnwrap(chibiPack.dlcCharacters.first(where: { $0.id == "deepseek" }))
+        let mixedPack = ChibiCharacterPack(baseCharacters: [sampleBase, sampleDLC], dlcCharacters: [sampleBase, sampleDLC])
+        XCTAssertEqual(mixedPack.baseCharacters.map { $0.id }, [sampleBase.id])
+        XCTAssertEqual(mixedPack.dlcCharacters.map { $0.id }, [sampleDLC.id])
+
+        // RV-R2 #3: Invalid row dimensions safely return nil instead of crashing.
+        let badChar = ChibiCharacterData(
+            id: "bad", displayName: "Bad", tagline: nil, w: 4, h: 4,
+            eyeCenterX: 2, eyeCenterY: 2, chinY: 3, crownY: 0,
+            isDLC: true, providerHints: [], matchKeywords: [],
+            palette: ["O": "#000000"], eyeToken: "O", leftEyeHex: nil, rightEyeHex: nil,
+            workingEyes: [], waitingEyes: [], idleEyes: [],
+            rows: ["..", ".."], roleTokens: nil, headgear: nil
+        )
+        XCTAssertFalse(badChar.isValidGrid)
+        XCTAssertNil(PixelOfficeRenderer.renderStandaloneChibi(badChar))
+        let guardedPack = ChibiCharacterPack(baseCharacters: [sampleBase], dlcCharacters: [badChar])
+        XCTAssertTrue(guardedPack.dlcCharacters.isEmpty)
+
+        // DLC assignment rules:
+        let demo = WatchSummary.demoSnapshot()
+        // (a) Empty enabledDLCIds => 0 DLC seats (100% pure original base B) + agent-ID-seeded selection.
+        let noneAssigned = chibiPack.assignCharacters(for: demo.agents, enabledDLCIds: [], allowDLCForUnmatched: false)
+        XCTAssertEqual(noneAssigned.count, demo.agents.count)
+        XCTAssertEqual(noneAssigned.compactMap { $0 }.filter { $0.isDLC }.count, 0)
+        let singlePicks = Set((UInt64(1)...40).compactMap { id in
+            chibiPack.assignCharacters(
+                for: [AgentSnapshot(id: id, source: "local", cwdBasename: "x", activity: AgentActivity(state: .idle), stateSinceMs: demo.nowMs, createdMs: demo.nowMs, toolCalls: 0, tokens: 0)],
+                enabledDLCIds: []
+            ).first??.id
+        })
+        XCTAssertGreaterThan(singlePicks.count, 1, "Single-agent base fallback must vary by agent ID instead of locking to baseCharacters[0]")
+
+        // (b) Exact auto-match with allow=false: DeepSeek agent gets deepseek, non-DeepSeek stays base B.
+        let nowMs = demo.nowMs
+        let withDeepSeek = demo.agents + [
+            AgentSnapshot(
+                id: 0xDEAD,
+                source: "deepseek-cli",
+                cwdBasename: "solver",
+                activity: AgentActivity(state: .running, tool: .bash),
+                stateSinceMs: nowMs - 3_000,
+                createdMs: nowMs - 10_000,
+                toolCalls: 2,
+                tokens: 500
+            )
+        ]
+        let exactOnly = chibiPack.assignCharacters(for: withDeepSeek, enabledDLCIds: ["deepseek"], allowDLCForUnmatched: false)
+        XCTAssertEqual(exactOnly.last??.id, "deepseek")
+        XCTAssertEqual(exactOnly.dropLast().compactMap { $0 }.filter { $0.isDLC }.count, 0)
+
+        // (c) deepseek ON + allow=false + zero DeepSeek agents => 0 DLC seats.
+        let noMatchClosed = chibiPack.assignCharacters(for: demo.agents, enabledDLCIds: ["deepseek"], allowDLCForUnmatched: false)
+        XCTAssertEqual(noMatchClosed.compactMap { $0 }.filter { $0.isDLC }.count, 0)
+
+        // (c2) Empty baseCharacters must NOT suppress valid enabled DLC assignments.
+        let dlcOnlyPack = ChibiCharacterPack(baseCharacters: [], dlcCharacters: [sampleDLC])
+        let dlcOnlyAssigned = dlcOnlyPack.assignCharacters(for: withDeepSeek, enabledDLCIds: ["deepseek"], allowDLCForUnmatched: false)
+        XCTAssertEqual(dlcOnlyAssigned.last??.id, "deepseek")
+        XCTAssertNil(dlcOnlyAssigned.first ?? nil)
+
+        // (d) Short 2-letter keyword "ag" must NOT falsely match "image-generator".
+        let falsePosAgent = [
+            AgentSnapshot(
+                id: 0x5555,
+                source: "image-generator",
+                cwdBasename: "assets",
+                activity: AgentActivity(state: .running, tool: .other),
+                stateSinceMs: nowMs - 1_000,
+                createdMs: nowMs - 5_000,
+                toolCalls: 1,
+                tokens: 100
+            )
+        ]
+        let noFalseMatch = chibiPack.assignCharacters(for: falsePosAgent, enabledDLCIds: ["gemini"], allowDLCForUnmatched: false)
+        XCTAssertEqual(noFalseMatch.compactMap { $0 }.filter { $0.isDLC }.count, 0)
+
+        // (e) deepseek ON + allow=true + zero DeepSeek agents => prioritized ahead of base B (1 seat, deterministic).
+        let unmatchedSingle = chibiPack.assignCharacters(for: demo.agents, enabledDLCIds: ["deepseek"], allowDLCForUnmatched: true)
+        let unmatchedSingleDLCs = unmatchedSingle.compactMap { $0 }.filter { $0.isDLC }
+        XCTAssertEqual(unmatchedSingleDLCs.count, 1)
+        XCTAssertEqual(unmatchedSingleDLCs.first?.id, "deepseek")
+
+        // (f) Multiple DLCs ON (deepseek + mistral) + allow=true + zero keyword matches => BOTH placed ahead of base B.
+        let unmatchedMulti = chibiPack.assignCharacters(for: demo.agents, enabledDLCIds: ["deepseek", "mistral"], allowDLCForUnmatched: true)
+        let unmatchedMultiIds = Set(unmatchedMulti.compactMap { $0 }.filter { $0.isDLC }.map { $0.id })
+        XCTAssertEqual(unmatchedMultiIds, Set(["deepseek", "mistral"]))
+
+        // (g) All 16 DLCs ON + allow=true => every agent gets an enabled DLC (higher priority than base B).
+        let allIds = Set(chibiPack.dlcCharacters.map { $0.id })
+        let allOn = chibiPack.assignCharacters(for: demo.agents, enabledDLCIds: allIds, allowDLCForUnmatched: true)
+        XCTAssertEqual(allOn.compactMap { $0 }.filter { $0.isDLC }.count, demo.agents.count)
+
+        // Procedural look invariants: roleTokens/headgear present on all 6 base chars,
+        // glasses ALWAYS locked to .dot eyes, beanie ALWAYS .none headgear, DLC untouched.
+        for ch in chibiPack.baseCharacters {
+            XCTAssertNotNil(ch.roleTokens, "\(ch.id) missing roleTokens")
+            XCTAssertNotNil(ch.headgear, "\(ch.id) missing headgear anchor")
+        }
+        if let glasses = chibiPack.baseCharacters.first(where: { $0.id == "glasses" }) {
+            for id in UInt64(1)...100 {
+                XCTAssertEqual(ChibiLook.resolve(for: id, character: glasses).eyeStyle, .dot)
+            }
+        }
+        if let beanie = chibiPack.baseCharacters.first(where: { $0.id == "beanie" }) {
+            for id in UInt64(1)...100 {
+                XCTAssertEqual(ChibiLook.resolve(for: id, character: beanie).headgear, .none)
+            }
+        }
+        if let dlc = chibiPack.dlcCharacters.first {
+            let look = ChibiLook.resolve(for: 999, character: dlc)
+            XCTAssertEqual(look.headgear, .none)
+            XCTAssertEqual(look.eyeStyle, .dot)
+        }
+        // Check deterministic look diversity across 100 sample IDs on `ahoge`.
+        if let ahoge = chibiPack.baseCharacters.first(where: { $0.id == "ahoge" }) {
+            let styles = Set((UInt64(1)...100).map { ChibiLook.resolve(for: $0, character: ahoge).eyeStyle })
+            let gears = Set((UInt64(1)...100).map { ChibiLook.resolve(for: $0, character: ahoge).headgear })
+            XCTAssertEqual(styles.count, 4, "All 4 approved eye styles should appear")
+            XCTAssertEqual(gears.count, 3, "All 3 headgear options (none/studio/catEars) should appear")
+        }
+
+        // Export real CoreGraphics 2x preview using Chibi + Pixtuoid furniture
+        let pack = try loadPack()
+        let renderer = PixelOfficeRenderer(pack: pack, chibiPack: chibiPack)
+        renderer.enabledDLCIds = ["deepseek", "gemini"]
+        renderer.allowDLCForUnmatched = true
+        let layout46 = OfficeLayout.compute(viewportWidthPt: 208, viewportHeightPt: 248)
+        let previewDir = repoRoot().appendingPathComponent(".test-artifacts/previews")
+        try FileManager.default.createDirectory(at: previewDir, withIntermediateDirectories: true)
+        if let img = renderer.renderFrame(summary: demo, layout: layout46, pageIndex: 0, tick: 0, mode: .v1Optimized),
+           let upscaled = upscaleNearest(img, factor: 2) {
+            try savePNG(upscaled, to: previewDir.appendingPathComponent("chibi_s12_46mm_p0.png"))
+        }
+    }
+
     func testV0VsV1RenderPowerBenchmarkAndExportPreviews() throws {
         let pack = try loadPack()
         let demo = WatchSummary.demoSnapshot()

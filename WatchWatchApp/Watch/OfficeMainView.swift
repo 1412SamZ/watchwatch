@@ -10,6 +10,8 @@ struct OfficeMainView: View {
     @State private var crownValue: Double = 0
     @State private var selectedTab: Int = OfficeMainView.initialTabFromArgs()
     @State private var selectedAgent: AgentSnapshot?
+    @State private var showCoverFlow: Bool = OfficeMainView.initialCoverFlowFromArgs()
+    @State private var showDLCSettings: Bool = OfficeMainView.initialDLCMenusFromArgs()
 
     private static func initialTabFromArgs() -> Int {
         #if DEBUG
@@ -17,12 +19,32 @@ struct OfficeMainView: View {
         if let idx = args.firstIndex(of: "-wwTab"), idx + 1 < args.count {
             switch args[idx + 1] {
             case "list": return 1
-            case "stats": return 2
+            case "stats", "dlc": return 2
             default: return 0
             }
         }
         #endif
         return 0
+    }
+
+    private static func initialDLCMenusFromArgs() -> Bool {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "-wwTab"), idx + 1 < args.count {
+            return args[idx + 1] == "dlc"
+        }
+        #endif
+        return false
+    }
+
+    private static func initialCoverFlowFromArgs() -> Bool {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "-wwTab"), idx + 1 < args.count {
+            return args[idx + 1] == "coverflow"
+        }
+        #endif
+        return false
     }
 
     private func initialDebugAgent() -> AgentSnapshot? {
@@ -50,13 +72,22 @@ struct OfficeMainView: View {
                 agentListPage
             }
             .tag(1)
-            // Page 3: Power & Zero-Reinit Stats + v0/v1 Benchmark Toggle
+            // Page 3: Power & Zero-Reinit Stats + DLC Extension Menu
             NavigationStack {
                 statsPage
+                    .navigationDestination(isPresented: $showDLCSettings) {
+                        DLCSettingsView(store: store)
+                    }
             }
             .tag(2)
         }
         .tabViewStyle(.verticalPage)
+        .fullScreenCover(isPresented: $showCoverFlow) {
+            FigurineCoverFlowView(
+                characters: store.showcaseCharacters,
+                onDismiss: { showCoverFlow = false }
+            )
+        }
         .onAppear {
             if selectedAgent == nil, let dbg = initialDebugAgent() {
                 selectedAgent = dbg
@@ -87,7 +118,7 @@ struct OfficeMainView: View {
                 // Crisp Retina SwiftUI desk nameplates (supports real Chinese + English session titles at 0 FPS!)
                 deskNameplateOverlays(layout: store.layout)
 
-                // Minimal corner status pill (never flashes "Reconnecting / Initializing")
+                // Minimal corner status pill (stale age stays solely in bottom HUD to avoid covering plant canopy!).
                 VStack {
                     HStack {
                         if store.summary.isDemo {
@@ -97,13 +128,6 @@ struct OfficeMainView: View {
                                 .padding(.vertical, 1)
                                 .background(Color.black.opacity(0.68), in: Capsule())
                                 .foregroundStyle(Color(red: 0.31, green: 0.94, blue: 1.0))
-                        } else if store.isStale {
-                            Text(store.ageText)
-                                .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                .padding(.horizontal, 4)
-                                .padding(.vertical, 1)
-                                .background(Color.black.opacity(0.68), in: Capsule())
-                                .foregroundStyle(.yellow)
                         }
                         Spacer()
                     }
@@ -184,28 +208,30 @@ struct OfficeMainView: View {
     private func deskNameplateOverlays(layout: OfficeLayout) -> some View {
         let startIdx = max(0, store.currentPage) * layout.desksPerPage
         let w = CGFloat(layout.canvasWidth)
-        let lastRow = max(0, layout.rows - 1)
         let hasCornerProps = layout.canvasWidth >= 195
+        // Strictly equal-width plaques across ALL rows and columns (zero row-3 shrinkage or short-title drift).
+        let plaqueW: CGFloat = hasCornerProps ? 64 : max(54, min(64, w / 2 - 14))
+        let pageAgents: [AgentSnapshot] = layout.slots.compactMap { slot in
+            let idx = startIdx + slot.index
+            return idx < store.summary.agents.count ? store.summary.agents[idx] : nil
+        }
+        let labelsByIndex = deduplicatedDeskLabels(for: pageAgents)
         return ZStack(alignment: .topLeading) {
             ForEach(layout.slots, id: \.index) { slot in
                 let idx = startIdx + slot.index
                 if idx < store.summary.agents.count {
                     let agent = store.summary.agents[idx]
                     let col = slot.index % max(1, layout.columns)
-                    let row = slot.index / max(1, layout.columns)
-                    // Keep bottom-row plaques strictly clear of the flower pot (left) and cat rug (right).
-                    let minX: CGFloat = (col == 0)
-                        ? ((row == lastRow && hasCornerProps) ? CGFloat(slot.deskOriginX) + 1 : 4)
-                        : (w / 2 + 2)
-                    let maxX: CGFloat = (col == 0)
-                        ? (w / 2 - 2)
-                        : ((row == lastRow && hasCornerProps) ? w - 41 : w - 4)
-                    let slotMaxW = max(54, min(82, maxX - minX))
-                    let centerX = max(minX + slotMaxW / 2, min(maxX - slotMaxW / 2, CGFloat(slot.deskOriginX) + 28))
-                    deskNameplateView(agent: agent, maxWidth: slotMaxW)
+                    // Keep both columns symmetrically inset away from flower pot (x=6..30) and cat rug (x=176..200).
+                    let rawCenter = CGFloat(slot.deskOriginX) + 28
+                    let centerX: CGFloat = hasCornerProps
+                        ? (col == 0 ? max(31 + plaqueW / 2, rawCenter) : min(w - 33 - plaqueW / 2, rawCenter))
+                        : rawCenter
+                    let displayParts = labelsByIndex[agent.id] ?? (agent.deskTitle, nil)
+                    deskNameplateView(agent: agent, stem: displayParts.0, suffix: displayParts.1, width: plaqueW)
                         .position(
                             x: centerX,
-                            y: CGFloat(slot.deskOriginY) + 30.5
+                            y: CGFloat(slot.deskOriginY) + 20.5
                         )
                 }
             }
@@ -214,32 +240,69 @@ struct OfficeMainView: View {
         .allowsHitTesting(false)
     }
 
-    private func deskNameplateView(agent: AgentSnapshot, maxWidth: CGFloat) -> some View {
+    /// Distinguishes identical truncated prefixes on the same page using a compact 3-char stem
+    /// key and page-wide unique `·#N` suffixes so even wide CJK plaques never collide.
+    private func deduplicatedDeskLabels(for agents: [AgentSnapshot]) -> [UInt64: (String, String?)] {
+        var stemCounts: [String: Int] = [:]
+        for a in agents {
+            let key = String(a.deskTitle.prefix(3)).lowercased()
+            stemCounts[key, default: 0] += 1
+        }
+        var nextSuffix = 1
+        var out: [UInt64: (String, String?)] = [:]
+        for a in agents {
+            let key = String(a.deskTitle.prefix(3)).lowercased()
+            if (stemCounts[key] ?? 0) > 1 {
+                out[a.id] = (String(a.deskTitle.prefix(5)), "·#\(nextSuffix)")
+                nextSuffix += 1
+            } else {
+                out[a.id] = (a.deskTitle, nil)
+            }
+        }
+        return out
+    }
+
+    private func deskNameplateView(agent: AgentSnapshot, stem: String, suffix: String?, width: CGFloat) -> some View {
         let isAlert = agent.activity.state == .requiresAction
         let isRunning = agent.activity.state == .running
         let borderColor: Color = isAlert
             ? Color(red: 1.0, green: 0.84, blue: 0.27)
-            : (isRunning ? Color(red: 0.23, green: 0.56, blue: 0.31) : Color(red: 0.24, green: 0.27, blue: 0.38))
+            : (isRunning ? Color(red: 0.24, green: 0.60, blue: 0.34) : Color(red: 0.22, green: 0.24, blue: 0.33).opacity(0.85))
         let textColor: Color = isAlert
-            ? Color(red: 1.0, green: 0.84, blue: 0.27)
-            : (isRunning ? Color(red: 0.34, green: 0.93, blue: 0.46) : Color(red: 0.88, green: 0.90, blue: 0.96))
+            ? Color(red: 1.0, green: 0.86, blue: 0.36)
+            : (isRunning ? Color(red: 0.40, green: 0.94, blue: 0.52) : Color(red: 0.65, green: 0.68, blue: 0.77))
+        let bgColor: Color = isAlert
+            ? Color(red: 0x1a / 255.0, green: 0x16 / 255.0, blue: 0x10 / 255.0).opacity(0.97)
+            : (isRunning
+               ? Color(red: 0x0e / 255.0, green: 0x14 / 255.0, blue: 0x18 / 255.0).opacity(0.96)
+               : Color(red: 0x10 / 255.0, green: 0x12 / 255.0, blue: 0x1c / 255.0).opacity(0.88))
 
         return HStack(spacing: 2.5) {
-            RoundedRectangle(cornerRadius: 1)
-                .fill(providerColor(agent.sourcePrefix))
-                .frame(width: 2.5, height: 8.5)
-            Text(agent.deskTitle)
-                .font(.system(size: 8.5, weight: .semibold))
-                .foregroundStyle(textColor)
-                .lineLimit(1)
-                .truncationMode(.tail)
+            Rectangle()
+                .fill((isAlert || isRunning)
+                      ? providerColor(agent.sourcePrefix)
+                      : Color(red: 0x5c / 255.0, green: 0x62 / 255.0, blue: 0x7a / 255.0).opacity(0.65))
+                .frame(width: 2.5, height: 8)
+            HStack(spacing: 0) {
+                Text(stem)
+                    .font(.system(size: 8.5, weight: (isAlert || isRunning) ? .semibold : .medium))
+                    .foregroundStyle(textColor)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if let suffix {
+                    Text(suffix)
+                        .font(.system(size: 8.5, weight: (isAlert || isRunning) ? .semibold : .medium, design: .monospaced))
+                        .foregroundStyle(textColor)
+                        .fixedSize()
+                }
+            }
+            Spacer(minLength: 0)
         }
         .padding(.leading, 3)
-        .padding(.trailing, 4)
-        .padding(.vertical, 1)
-        .frame(maxWidth: maxWidth)
-        .background(Color(red: 0x10 / 255.0, green: 0x12 / 255.0, blue: 0x1c / 255.0).opacity(0.96), in: RoundedRectangle(cornerRadius: 3))
-        .overlay(RoundedRectangle(cornerRadius: 3).stroke(borderColor, lineWidth: 1))
+        .padding(.trailing, 3)
+        .frame(width: width, height: 12)
+        .background(bgColor, in: RoundedRectangle(cornerRadius: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 1.5).stroke(borderColor, lineWidth: 1))
     }
 
     private func providerColor(_ prefix: String) -> Color {
@@ -334,7 +397,37 @@ struct OfficeMainView: View {
                         .foregroundStyle(.yellow)
                 }
             }
+            if !store.availableDLCs.isEmpty {
+                Section("DLC 与手办柜") {
+                    NavigationLink {
+                        DLCSettingsView(store: store)
+                    } label: {
+                        HStack {
+                            Text("DLC 角色")
+                            Spacer()
+                            Text(dlcSummaryText)
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Toggle("显示手办柜", isOn: $store.isShowcaseEnabled)
+                    if store.isShowcaseEnabled {
+                        Button {
+                            showCoverFlow = true
+                        } label: {
+                            Label("手办柜 Cover Flow", systemImage: "square.stack.3d.down.right")
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    private var dlcSummaryText: String {
+        let count = store.enabledDLCIds.intersection(Set(store.availableDLCs.map { $0.id })).count
+        let total = store.availableDLCs.count
+        return store.allowDLCForUnmatched ? "\(count)/\(total) 混池" : "\(count)/\(total)"
     }
 
     private func statusColor(_ state: AgentState) -> Color {
@@ -344,6 +437,93 @@ struct OfficeMainView: View {
         case .idle: return .gray
         case .unknown: return .secondary
         }
+    }
+}
+
+struct DLCSettingsView: View {
+    @ObservedObject var store: WatchSessionReceiver
+    @State private var thumbCache: [String: CGImage] = [:]
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            List {
+                Section {
+                    Toggle("允许非对应模型", isOn: $store.allowDLCForUnmatched)
+                        .font(.system(size: 11, weight: .medium))
+                        .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+                    HStack(spacing: 6) {
+                        Button("全开") { store.setAllDLCsEnabled(true) }
+                            .font(.system(size: 11, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 26)
+                            .background(Color.white.opacity(0.14), in: Capsule())
+                            .buttonStyle(.plain)
+                        Button("全关") { store.setAllDLCsEnabled(false) }
+                            .font(.system(size: 11, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 26)
+                            .background(Color.white.opacity(0.08), in: Capsule())
+                            .buttonStyle(.plain)
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
+                } header: {
+                    Text("规则 · 已开 \(store.enabledDLCIds.intersection(Set(store.availableDLCs.map { $0.id })).count)/\(store.availableDLCs.count)")
+                } footer: {
+                    Text("开启后加入随机池，同优先级且优先于原创角色。")
+                        .font(.system(size: 9))
+                }
+
+                Section("自动识别模型开关") {
+                    ForEach(store.availableDLCs) { ch in
+                        let binding = Binding<Bool>(
+                            get: { store.enabledDLCIds.contains(ch.id) },
+                            set: { store.setDLCEnabled(ch.id, enabled: $0) }
+                        )
+                        Toggle(isOn: binding) {
+                            HStack(spacing: 6) {
+                                if let img = thumbnail(for: ch) {
+                                    Image(decorative: img, scale: 1.0)
+                                        .interpolation(.none)
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fit)
+                                        .frame(width: 24, height: 26)
+                                        .background(Color(red: 0x1a / 255.0, green: 0x16 / 255.0, blue: 0x26 / 255.0), in: RoundedRectangle(cornerRadius: 4))
+                                }
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(ch.resolvedTitle)
+                                        .font(.system(size: 11.5, weight: .medium))
+                                        .lineLimit(1)
+                                    Text(ch.matchKeywords.prefix(2).joined(separator: " / "))
+                                        .font(.system(size: 8.5))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                        }
+                        .id(ch.id)
+                    }
+                }
+            }
+            .navigationTitle("DLC 定制")
+            .onAppear {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-wwScrollDLCList"),
+                   let firstId = store.availableDLCs.first?.id {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        proxy.scrollTo(firstId, anchor: .top)
+                    }
+                }
+                #endif
+            }
+        }
+    }
+
+    private func thumbnail(for ch: ChibiCharacterData) -> CGImage? {
+        if let hit = thumbCache[ch.id] { return hit }
+        let img = PixelOfficeRenderer.renderStandaloneChibi(ch, stateKey: "working", dimIdle: false)
+        if let img {
+            DispatchQueue.main.async { thumbCache[ch.id] = img }
+        }
+        return img
     }
 }
 

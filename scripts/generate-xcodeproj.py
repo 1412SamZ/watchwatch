@@ -56,11 +56,17 @@ def main():
     watch_files = sorted((REPO_ROOT / "WatchWatchApp" / "Watch").glob("*.swift"))
     sprite_json = REPO_ROOT / "Assets" / "PixtuoidSprites" / "sprites.json"
     sprite_license = REPO_ROOT / "Assets" / "PixtuoidSprites" / "LICENSE-pixtuoid-MIT"
+    chibi_json = REPO_ROOT / "Assets" / "ChibiSprites" / "characters.json"
+    dlc_dir = REPO_ROOT / "Assets" / "ChibiDLC"
+    dlc_showcase = dlc_dir / "ai_girls_showcase.json"
+    dlc_jsons = sorted(dlc_dir.glob("*.json")) if dlc_dir.is_dir() else []
 
     assert core_files, "No core files"
     assert ios_files, "No iOS files"
     assert watch_files, "No watch files"
     assert sprite_json.is_file(), "Run scripts/build-sprites.py first"
+    assert chibi_json.is_file(), "Run scripts/build-chibi-sprites.py first"
+    assert dlc_showcase.is_file(), "Missing Assets/ChibiDLC/ai_girls_showcase.json (unified 16-DLC pack)"
 
     objects = []
 
@@ -101,6 +107,11 @@ def main():
     watch_plist_ref = register_file("watch:Info.plist", "WatchWatchApp/Watch/Info.plist", "text.plist.xml", "Info.plist")
     sprite_json_ref = register_file("res:sprites.json", "Assets/PixtuoidSprites/sprites.json", "text.json", "sprites.json")
     sprite_lic_ref = register_file("res:LICENSE-pixtuoid-MIT", "Assets/PixtuoidSprites/LICENSE-pixtuoid-MIT", "text", "LICENSE-pixtuoid-MIT")
+    chibi_json_ref = register_file("res:characters.json", "Assets/ChibiSprites/characters.json", "text.json", "characters.json")
+    dlc_refs = [
+        (p.name, register_file(f"res:dlc:{p.name}", str(p.relative_to(REPO_ROOT)), "text.json", p.name))
+        for p in dlc_jsons
+    ]
 
     # Product references
     ios_prod_ref = uid("prod:WatchWatchiOS.app")
@@ -125,7 +136,8 @@ def main():
     watch_res_bf = [
         build_file("watch:res:sprites", sprite_json_ref),
         build_file("watch:res:license", sprite_lic_ref),
-    ]
+        build_file("watch:res:chibi", chibi_json_ref),
+    ] + [build_file(f"watch:res:dlc:{n}", r) for n, r in dlc_refs]
     embed_watch_bf = build_file("ios:embed:watch", watch_prod_ref, "ATTRIBUTES = (RemoveHeadersOnCopy, );")
 
     # Build phases
@@ -155,7 +167,7 @@ def main():
     core_children = ", ".join(r for _, r in core_refs)
     ios_children = ", ".join([r for _, r in ios_src_refs] + [ios_plist_ref])
     watch_children = ", ".join([r for _, r in watch_src_refs] + [watch_plist_ref])
-    res_children = f"{sprite_json_ref}, {sprite_lic_ref}"
+    res_children = ", ".join([sprite_json_ref, sprite_lic_ref, chibi_json_ref] + [r for _, r in dlc_refs])
 
     add_obj("grp:core", f"isa = PBXGroup; children = ({core_children}, ); name = WatchWatchCore; sourceTree = \"<group>\";")
     add_obj("grp:ios", f"isa = PBXGroup; children = ({ios_children}, ); name = iOS; sourceTree = \"<group>\";")
