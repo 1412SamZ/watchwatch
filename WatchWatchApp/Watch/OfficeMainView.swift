@@ -12,6 +12,7 @@ struct OfficeMainView: View {
     @State private var selectedAgent: AgentSnapshot?
     @State private var showCoverFlow: Bool = OfficeMainView.initialCoverFlowFromArgs()
     @State private var showDLCSettings: Bool = OfficeMainView.initialDLCMenusFromArgs()
+    @State private var showLoungeSettings: Bool = OfficeMainView.initialLoungeFromArgs()
 
     private static func initialTabFromArgs() -> Int {
         #if DEBUG
@@ -19,7 +20,7 @@ struct OfficeMainView: View {
         if let idx = args.firstIndex(of: "-wwTab"), idx + 1 < args.count {
             switch args[idx + 1] {
             case "list": return 1
-            case "stats", "dlc": return 2
+            case "stats", "dlc", "lounge": return 2
             default: return 0
             }
         }
@@ -32,6 +33,16 @@ struct OfficeMainView: View {
         let args = ProcessInfo.processInfo.arguments
         if let idx = args.firstIndex(of: "-wwTab"), idx + 1 < args.count {
             return args[idx + 1] == "dlc"
+        }
+        #endif
+        return false
+    }
+
+    private static func initialLoungeFromArgs() -> Bool {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "-wwTab"), idx + 1 < args.count {
+            return args[idx + 1] == "lounge"
         }
         #endif
         return false
@@ -50,7 +61,7 @@ struct OfficeMainView: View {
     private func initialDebugAgent() -> AgentSnapshot? {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-wwOpenFirstDetail") {
-            return store.summary.agents.first
+            return store.activeOfficeSummary.agents.first
         }
         #endif
         return nil
@@ -63,7 +74,7 @@ struct OfficeMainView: View {
                 pixelOfficePage
                     .toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(item: $selectedAgent) { agent in
-                        AgentDetailView(agent: agent, summary: store.summary)
+                        AgentDetailView(agent: agent, summary: store.activeOfficeSummary)
                     }
             }
             .tag(0)
@@ -78,13 +89,16 @@ struct OfficeMainView: View {
                     .navigationDestination(isPresented: $showDLCSettings) {
                         DLCSettingsView(store: store)
                     }
+                    .navigationDestination(isPresented: $showLoungeSettings) {
+                        LoungeView(store: store)
+                    }
             }
             .tag(2)
         }
         .tabViewStyle(.verticalPage)
         .fullScreenCover(isPresented: $showCoverFlow) {
             FigurineCoverFlowView(
-                characters: store.showcaseCharacters,
+                characters: store.showcaseCharacters.filter { $0.isDLC },
                 onDismiss: { showCoverFlow = false }
             )
         }
@@ -138,9 +152,9 @@ struct OfficeMainView: View {
 
                 // Crisp single-line bottom HUD inset safely away from rounded Watch corners
                 HStack(spacing: 10) {
-                    hudChip(systemImage: "exclamationmark.triangle.fill", count: store.summary.requiresActionCount, color: Color(red: 1.0, green: 0.84, blue: 0.27))
-                    hudChip(systemImage: "circle.fill", count: store.summary.runningCount, color: Color(red: 0.34, green: 0.93, blue: 0.46))
-                    hudChip(systemImage: "moon.zzz.fill", count: store.summary.idleCount, color: Color(red: 0.72, green: 0.75, blue: 0.85))
+                    hudChip(systemImage: "exclamationmark.triangle.fill", count: store.activeOfficeSummary.requiresActionCount, color: Color(red: 1.0, green: 0.84, blue: 0.27))
+                    hudChip(systemImage: "circle.fill", count: store.activeOfficeSummary.runningCount, color: Color(red: 0.34, green: 0.93, blue: 0.46))
+                    hudChip(systemImage: "moon.zzz.fill", count: store.activeOfficeSummary.idleCount, color: Color(red: 0.72, green: 0.75, blue: 0.85))
                     if store.isStale && !store.summary.isDemo {
                         Text(store.ageText)
                             .font(.system(size: 8, weight: .bold, design: .monospaced))
@@ -213,14 +227,14 @@ struct OfficeMainView: View {
         let plaqueW: CGFloat = hasCornerProps ? 64 : max(54, min(64, w / 2 - 14))
         let pageAgents: [AgentSnapshot] = layout.slots.compactMap { slot in
             let idx = startIdx + slot.index
-            return idx < store.summary.agents.count ? store.summary.agents[idx] : nil
+            return idx < store.activeOfficeSummary.agents.count ? store.activeOfficeSummary.agents[idx] : nil
         }
         let labelsByIndex = deduplicatedDeskLabels(for: pageAgents)
         return ZStack(alignment: .topLeading) {
             ForEach(layout.slots, id: \.index) { slot in
                 let idx = startIdx + slot.index
-                if idx < store.summary.agents.count {
-                    let agent = store.summary.agents[idx]
+                if idx < store.activeOfficeSummary.agents.count {
+                    let agent = store.activeOfficeSummary.agents[idx]
                     let col = slot.index % max(1, layout.columns)
                     // Keep both columns symmetrically inset away from flower pot (x=6..30) and cat rug (x=176..200).
                     let rawCenter = CGFloat(slot.deskOriginX) + 28
@@ -328,10 +342,10 @@ struct OfficeMainView: View {
 
     private var agentListPage: some View {
         List {
-            Section("\(store.summary.machineName) · \(store.summary.agents.count)") {
-                ForEach(store.summary.agents) { agent in
+            Section("\(store.activeOfficeSummary.machineName) · \(store.activeOfficeSummary.agents.count)") {
+                ForEach(store.activeOfficeSummary.agents) { agent in
                     NavigationLink {
-                        AgentDetailView(agent: agent, summary: store.summary)
+                        AgentDetailView(agent: agent, summary: store.activeOfficeSummary)
                     } label: {
                         HStack(spacing: 6) {
                             Circle()
@@ -355,7 +369,7 @@ struct OfficeMainView: View {
                                             .font(.system(size: 9, design: .monospaced))
                                             .foregroundStyle(.secondary)
                                     }
-                                    let children = store.summary.childCount(for: agent.id)
+                                    let children = store.activeOfficeSummary.childCount(for: agent.id)
                                     if children > 0 {
                                         Text("↳\(children)")
                                             .font(.system(size: 9, design: .monospaced))
@@ -364,7 +378,7 @@ struct OfficeMainView: View {
                                 }
                             }
                             Spacer()
-                            Text(WatchDisplayState.formatAge(fromMs: agent.stateSinceMs, nowMs: store.summary.nowMs))
+                            Text(WatchDisplayState.formatAge(fromMs: agent.stateSinceMs, nowMs: store.activeOfficeSummary.nowMs))
                                 .font(.system(size: 10, design: .monospaced))
                                 .foregroundStyle(.secondary)
                         }
@@ -396,6 +410,22 @@ struct OfficeMainView: View {
                         .font(.system(size: 10))
                         .foregroundStyle(.yellow)
                 }
+            }
+            Section("办公室与休息区") {
+                NavigationLink {
+                    LoungeView(store: store)
+                } label: {
+                    HStack {
+                        Text("休息区")
+                        Spacer()
+                        Text(store.loungeSummaryText)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                LabeledContent("下班/保留", value: "\(store.idleToLoungeMinutes)m / \(store.loungeExpireHours)h")
+                    .font(.system(size: 11))
             }
             if !store.availableDLCs.isEmpty {
                 Section("DLC 与手办柜") {
@@ -468,7 +498,7 @@ struct DLCSettingsView: View {
                 } header: {
                     Text("规则 · 已开 \(store.enabledDLCIds.intersection(Set(store.availableDLCs.map { $0.id })).count)/\(store.availableDLCs.count)")
                 } footer: {
-                    Text("开启后加入随机池，同优先级且优先于原创角色。")
+                    Text("关：仅强制匹配对应模型；开：不强制对应，启用 DLC 进随机池（各最多 1 席，优先于原创）。")
                         .font(.system(size: 9))
                 }
 
@@ -552,5 +582,95 @@ struct AgentDetailView: View {
             }
         }
         .navigationTitle(agent.deskTitle)
+    }
+}
+
+struct LoungeView: View {
+    @ObservedObject var store: WatchSessionReceiver
+
+    var body: some View {
+        List {
+            Section {
+                if store.officeMode == .workOnly {
+                    Text("纯上班模式：超时直接下班删除，不进入休息区。")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                } else if store.loungeAgents.isEmpty {
+                    Text("暂无休息中的 Agent")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(store.loungeAgents) { agent in
+                        NavigationLink {
+                            AgentDetailView(agent: agent, summary: store.summary)
+                        } label: {
+                            HStack(spacing: 6) {
+                                if let img = store.avatarThumbnail(for: agent) {
+                                    Image(decorative: img, scale: 1.0)
+                                        .interpolation(.none)
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fit)
+                                        .frame(width: 24, height: 26)
+                                } else {
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(Color.white.opacity(0.08))
+                                        .frame(width: 24, height: 26)
+                                }
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(agent.deskTitle)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .lineLimit(1)
+                                    Text("\(agent.sourcePrefix.uppercased()) · 离岗 \(OfficeLifecycleEngine.formatElapsed(from: agent.stateSinceMs, nowMs: store.lifecycleReferenceNowMs))")
+                                        .font(.system(size: 9))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text(store.officeMode == .workOnly ? "休息区（已关闭）" : "休息区 · \(store.loungeAgents.count) 人")
+            }
+
+            Section {
+                Picker("工作模式", selection: $store.officeMode) {
+                    ForEach(OfficeWorkMode.allCases, id: \.self) { m in
+                        Text(m.displayName).tag(m)
+                    }
+                }
+                .font(.system(size: 11))
+
+                Toggle("待处理视同为更新", isOn: $store.treatRequiresActionAsUpdated)
+                    .font(.system(size: 11))
+
+                Picker("下班时长", selection: $store.idleToLoungeMinutes) {
+                    ForEach(OfficeLifecycleConfig.idleMinutePresets, id: \.self) { mins in
+                        Text(OfficeLifecycleConfig.formatMinutes(mins)).tag(mins)
+                    }
+                }
+                .font(.system(size: 11))
+
+                if store.officeMode == .loungeEnabled {
+                    Picker("休息区保留", selection: $store.loungeExpireHours) {
+                        ForEach(OfficeLifecycleConfig.loungeHourPresets, id: \.self) { hrs in
+                            Text(OfficeLifecycleConfig.formatHours(hrs)).tag(hrs)
+                        }
+                    }
+                    .font(.system(size: 11))
+                }
+            } header: {
+                Text("规则设置")
+            } footer: {
+                Text(store.officeMode == .loungeEnabled
+                     ? "超过保留时间后删除，下次再来重新随机形象。"
+                     : "超时直接下班删除，下次再来重新随机形象。")
+                    .font(.system(size: 9))
+            }
+        }
+        .navigationTitle("休息区")
+        .onAppear {
+            store.refreshLifecycle()
+        }
     }
 }

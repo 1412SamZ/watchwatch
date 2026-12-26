@@ -1,0 +1,1246 @@
+{
+  "schemaVersion": 1,
+  "packName": "watchwatch-modular-chibi",
+  "license": "Original (WatchWatch)",
+  "canvas": {
+    "w": 37,
+    "h": 44,
+    "eyeCenterX": 18,
+    "eyeCenterY": 22,
+    "chinY": 30,
+    "crownY": 7,
+    "eyeLeftX": 14,
+    "eyeRightX": 22
+  },
+  "fixedTokens": {
+    "O": "#1a1626",
+    "w": "#efe9df",
+    "p": "#e69d96",
+    "d": "#1a1626",
+    "e": "#f8f4ee",
+    "f": "#b6836a",
+    "r": "#3a303f",
+    "g": "#d4e2f0"
+  },
+  "palettes": {
+    "hair": [
+      {
+        "id": "chestnut",
+        "label": "栗棕",
+        "dark": "#4e2c31",
+        "mid": "#8b5247",
+        "hi": "#ad6e5d"
+      },
+      {
+        "id": "plum",
+        "label": "梅紫",
+        "dark": "#402638",
+        "mid": "#6d425a",
+        "hi": "#8d5c76"
+      },
+      {
+        "id": "charcoal",
+        "label": "炭黑",
+        "dark": "#282636",
+        "mid": "#454258",
+        "hi": "#605d76"
+      },
+      {
+        "id": "milktea",
+        "label": "奶茶",
+        "dark": "#5c4237",
+        "mid": "#96715b",
+        "hi": "#b89378"
+      },
+      {
+        "id": "slate",
+        "label": "雾蓝",
+        "dark": "#2f3d56",
+        "mid": "#4d6386",
+        "hi": "#6d84a8"
+      },
+      {
+        "id": "sakura",
+        "label": "樱粉",
+        "dark": "#683c4b",
+        "mid": "#a66477",
+        "hi": "#c98799"
+      },
+      {
+        "id": "olive",
+        "label": "苔绿",
+        "dark": "#333f36",
+        "mid": "#546858",
+        "hi": "#728a74"
+      },
+      {
+        "id": "silver",
+        "label": "银灰",
+        "dark": "#4d5060",
+        "mid": "#80859a",
+        "hi": "#adb2c6"
+      }
+    ],
+    "outfit": [
+      {
+        "id": "mint",
+        "label": "薄荷",
+        "dark": "#68826a",
+        "mid": "#9eb59c",
+        "hi": "#c0d4bc"
+      },
+      {
+        "id": "slate",
+        "label": "灰蓝",
+        "dark": "#4c5c75",
+        "mid": "#788ba6",
+        "hi": "#9eb0c8"
+      },
+      {
+        "id": "apricot",
+        "label": "暖杏",
+        "dark": "#a6664c",
+        "mid": "#df9b7a",
+        "hi": "#f2bc9e"
+      },
+      {
+        "id": "lilac",
+        "label": "丁香",
+        "dark": "#62547c",
+        "mid": "#988ab4",
+        "hi": "#b8acd0"
+      },
+      {
+        "id": "oat",
+        "label": "燕麦",
+        "dark": "#8c8276",
+        "mid": "#c6bdb0",
+        "hi": "#e0d8cc"
+      },
+      {
+        "id": "sage",
+        "label": "青灰",
+        "dark": "#4c6e6a",
+        "mid": "#7aa09a",
+        "hi": "#9ec2bc"
+      },
+      {
+        "id": "burgundy",
+        "label": "酒红",
+        "dark": "#562d3c",
+        "mid": "#86465c",
+        "hi": "#aa687e"
+      },
+      {
+        "id": "mustard",
+        "label": "芥黄",
+        "dark": "#8a6d38",
+        "mid": "#c49d56",
+        "hi": "#e0bc78"
+      }
+    ],
+    "accent": [
+      {
+        "id": "charcoal",
+        "label": "炭灰",
+        "dark": "#302b3c",
+        "mid": "#4c465e",
+        "hi": "#706884"
+      },
+      {
+        "id": "cream",
+        "label": "奶白",
+        "dark": "#968c82",
+        "mid": "#c6beb4",
+        "hi": "#e8e0d6"
+      },
+      {
+        "id": "sakura",
+        "label": "莓粉",
+        "dark": "#6e3e50",
+        "mid": "#a46278",
+        "hi": "#d092a6"
+      },
+      {
+        "id": "denim",
+        "label": "丹宁",
+        "dark": "#344864",
+        "mid": "#546f92",
+        "hi": "#7fa0c4"
+      },
+      {
+        "id": "mint",
+        "label": "松绿",
+        "dark": "#36584e",
+        "mid": "#568274",
+        "hi": "#84b2a2"
+      },
+      {
+        "id": "amber",
+        "label": "琥珀",
+        "dark": "#825228",
+        "mid": "#bc7c3e",
+        "hi": "#e0a668"
+      }
+    ],
+    "skin": [
+      {
+        "id": "peach",
+        "label": "粉桃",
+        "shadow": "#e4b69d",
+        "base": "#fcd8bf"
+      },
+      {
+        "id": "cream",
+        "label": "瓷白",
+        "shadow": "#dec4b0",
+        "base": "#f8e3d2"
+      },
+      {
+        "id": "wheat",
+        "label": "暖麦",
+        "shadow": "#cea07c",
+        "base": "#ecc2a0"
+      },
+      {
+        "id": "honey",
+        "label": "蜜糖",
+        "shadow": "#b68664",
+        "base": "#d8aa86"
+      }
+    ]
+  },
+  "eyeStyles": [
+    "dot",
+    "round",
+    "sleepy",
+    "smile",
+    "determined"
+  ],
+  "parts": {
+    "backHair": [
+      {
+        "id": "none",
+        "label": "短发无后发",
+        "slot": "backHair",
+        "zIndex": 10,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 0,
+        "y": 0,
+        "rows": []
+      },
+      {
+        "id": "bob",
+        "label": "齐肩波波",
+        "slot": "backHair",
+        "zIndex": 10,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 5,
+        "y": 11,
+        "rows": [
+          ".........OOOOOOOOO.........",
+          ".......OOhhhhhhhhhOO.......",
+          ".....OOhhhhhhhhhhhhhOO.....",
+          "....OhhhhhhhhhhhhhhhhhO....",
+          "...OhhhhhhhhhhhhhhhhhhhO...",
+          "..OhhhhhhhhhhhhhhhhhhhhhO..",
+          "..OhhhhhhhhhhhhhhhhhhhhhO..",
+          ".OhhhhhhhhhhhhhhhhhhhhhhhO.",
+          ".OhhhhhhhhhhhhhhhhhhhhhhhO.",
+          ".OhhhhhhhhhhhhhhhhhhhhhhhO.",
+          "OhhhhhhhhhhhhhhhhhhhhhhhhhO",
+          "OhhhhhhhhhhhhhhhhhhhhhhhhhO",
+          "OhhhhhhhhhhhhhhhhhhhhhhhhhO",
+          ".OhHHHHHHHHHHHHHHHHHHHHHhO.",
+          ".OhHHHHHHHHHHHHHHHHHHHHHhO.",
+          ".OhHHHHHHHHHHHHHHHHHHHHHhO.",
+          "..OHHHHHHHHHHHHHHHHHHHHHO..",
+          "..OHHHHHHHHHHHHHHHHHHHHHO..",
+          "...OHHHHHHHHHHHHHHHHHHHO...",
+          "....OhhhhhhhhhhhhhhhhhO....",
+          ".....OOhhhhhhhhhhhhhOO.....",
+          ".......OOOOOOOOOOOOO......."
+        ]
+      },
+      {
+        "id": "long",
+        "label": "及腰长发",
+        "slot": "backHair",
+        "zIndex": 10,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 4,
+        "y": 13,
+        "rows": [
+          "..OOOOOOOOOOOOOOOOOOOOOOOOO..",
+          ".OhhHhhhhhhhhhhhhhhhhhhhHhhO.",
+          ".OhhHhhhhhhhhhhhhhhhhhhhHhhO.",
+          ".OhhHhhhhhhhhhhhhhhhhhhhHhhO.",
+          ".OhhHhhhhhhhhhhhhhhhhhhhHhhO.",
+          ".OhhHhhhhhhhhhhhhhhhhhhhHhhO.",
+          ".OhhHhhhhhhhhhhhhhhhhhhhHhhO.",
+          ".OhhHHHHHHHHHHHHHHHHHHHHHhhO.",
+          ".OhhHHHHHHHHHHHHHHHHHHHHHhhO.",
+          "OhhHHHHHHHHHHHHHHHHHHHHHHHhhO",
+          "OhhHHHHHHHHHHHHHHHHHHHHHHHhhO",
+          "OhhHHHHHHHHHHHHHHHHHHHHHHHhhO",
+          "OhhHHHHHHHHHHHHHHHHHHHHHHHhhO",
+          "OhhHHhhhhhhhhhhhhhhhhhhhHHhhO",
+          "OhhHHhhhhhhhhhhhhhhhhhhhHHhhO",
+          "OhhHHhhhhhhhhhhhhhhhhhhhHHhhO",
+          "OhhHHhhhhhhhhhhhhhhhhhhhHHhhO",
+          "OhhHHhhhhhhhhhhhhhhhhhhhHHhhO",
+          "OhhHHhhhhhhhhhhhhhhhhhhhHHhhO",
+          "OhhHHhhhhhhhhhhhhhhhhhhhHHhhO",
+          "OhhHHhhhhhhhhhhhhhhhhhhhHHhhO",
+          "OhhHHhhhhhhhhhhhhhhhhhhhHHhhO",
+          "OhhhhhhhhhhhhhhhhhhhhhhhhhhhO",
+          "OhhhhhhhhhhhhhhhhhhhhhhhhhhhO",
+          ".OhhhhhhhhhhhhhhhhhhhhhhhhhO.",
+          "..OhhhhhhhhhhhhhhhhhhhhhhhO..",
+          "...OhhhhhhhhhhhhhhhhhhhhhO...",
+          "....OhhhhhOhhhOhhhOhhhhhO....",
+          ".....OOOOO.OOO.OOO.OOOOO....."
+        ]
+      },
+      {
+        "id": "twintails",
+        "label": "双马尾",
+        "slot": "backHair",
+        "zIndex": 10,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 1,
+        "y": 11,
+        "rows": [
+          "...............OOOOO...............",
+          "............OOOhhhhhOOO............",
+          "..........OOhhhhhhhhhhhOO..........",
+          ".........OhhhhhhhhhhhhhhhO.........",
+          "....OOO.OhhhhhhhhhhhhhhhhhO.OOO....",
+          "...OhHHOhhhhhhhhhhhhhhhhhhhOHHhO...",
+          "..OhHHHOhhhhhhhhhhhhhhhhhhhbHHHhO..",
+          "..OhHlHhhhhhhhhhhhhhhhhhhhhhHlHhO..",
+          ".OhHHlHhhhhhhhhhhhhhhhhhhhhhHlHHhO.",
+          ".OhHHlHhhhhhhhhhhhhhhhhhhhhhHlHHhO.",
+          ".OhHHlHhhhhhhhhhhhhhhhhhhhhhHlHHhO.",
+          "OhHHlHOhhhhhhhhhhhhhhhhhhhhhOHlHHhO",
+          "OhHHlHOOhhhhhhhhhhhhhhhhhhhOOHlHHhO",
+          "OhHHHHOOhhhhhhhhhhhhhhhhhhhOOHHHHhO",
+          "OhHHHHO.OhhhhhhhhhhhhhhhhhO.OHHHHhO",
+          "OhHHHO...OhhhhhhhhhhhhhhhO...OHHHhO",
+          "OhHHHO....OOhhhhhhhhhhhOO....OHHHhO",
+          "OhHHHO......OOOhhhhhOOO......OHHHhO",
+          "OhHHO..........OOOOO..........OHHhO",
+          "OhhhO.........................OhhhO",
+          ".OhhO.........................OhhO.",
+          ".OhhO.........................OhhO.",
+          "..OO...........................OO.."
+        ]
+      },
+      {
+        "id": "side_tail",
+        "label": "侧低马尾",
+        "slot": "backHair",
+        "zIndex": 10,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 7,
+        "y": 12,
+        "rows": [
+          ".......OOOOOOOOO.............",
+          ".....OOhhhhhhhhhOO...........",
+          "....OhhhhhhhhhhhhhO..........",
+          "...OhhhhhhhhhhhhhhhO.........",
+          "..OhhhhhhhhhhhhhhhhhO........",
+          ".OhhhhhhhhhhhhhhhhhhhO.......",
+          "OhhhhhhhhhhhhhhhhhhhhhO......",
+          "OhhhhhhhhhhhhhhhhhhhhhO......",
+          "OhhhhhhhhhhhhhhhhhhhhhOOOO...",
+          "OhhhhhhhhhhhhhhhhhhhhhbHHhO..",
+          "OhhhhhhhhhhhhhhhhhhhhhAHHHhO.",
+          "OhhhhhhhhhhhhhhhhhhhhhAHlHHhO",
+          "OhhhhhhhhhhhhhhhhhhhhhOOHlHhO",
+          ".OhhhhhhhhhhhhhhhhhhhO.OHlHhO",
+          "..OhhhhhhhhhhhhhhhhhO..OHlHhO",
+          "...OhhhhhhhhhhhhhhhO...OHHHhO",
+          "....OhhhhhhhhhhhhhO....OHHHhO",
+          ".....OOhhhhhhhhhOO......OhhhO",
+          ".......OOOOOOOOO........OhhhO",
+          "........................OhhO.",
+          ".........................OhO.",
+          "..........................O.."
+        ]
+      },
+      {
+        "id": "twin_buns",
+        "label": "双丸子头",
+        "slot": "backHair",
+        "zIndex": 10,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 2,
+        "y": 7,
+        "rows": [
+          "...OOO.....................OOO...",
+          "..OHHHO...................OHHHO..",
+          ".OHHHHHO.................OHHHHHO.",
+          "OHHHllHHO.......O.......OHHllHHHO",
+          "OHHHHHHHO..OOOOOhOOOOO..OHHHHHHHO",
+          "OHHHHHHHOOOhhhhhhhhhhhOOOHHHHHHHO",
+          ".OhHHHAOOhhhhhhhhhhhhhhhOOAHHHhO.",
+          "..OHHbAOhhhhhhhhhhhhhhhhhOAbHHO..",
+          "...OOOOhhhhhhhhhhhhhhhhhhhOOOO...",
+          "......OhhhhhhhhhhhhhhhhhhhO......",
+          ".....OhhhhhhhhhhhhhhhhhhhhhO.....",
+          ".....OhhhhhhhhhhhhhhhhhhhhhO.....",
+          ".....OhhhhhhhhhhhhhhhhhhhhhO.....",
+          ".....OhhhhhhhhhhhhhhhhhhhhhO.....",
+          ".....OhhhhhhhhhhhhhhhhhhhhhO.....",
+          "......OhhhhhhhhhhhhhhhhhhhO......",
+          "......OhhhhhhhhhhhhhhhhhhhO......",
+          ".......OhhhhhhhhhhhhhhhhhO.......",
+          "........OhhhhhhhhhhhhhhhO........",
+          ".........OOhhhhhhhhhhhOO.........",
+          "...........OOOOOhOOOOO...........",
+          "................O................"
+        ]
+      }
+    ],
+    "body": [
+      {
+        "id": "round",
+        "label": "圆脸基础",
+        "slot": "body",
+        "zIndex": 20,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 1,
+        "x": 9,
+        "y": 11,
+        "rows": [
+          ".......OOOOO.......",
+          ".....OOSSSSSOO.....",
+          "....OSSSSSSSSSO....",
+          "...OSSSSSSSSSSSO...",
+          "..OSSSSSSSSSSSSSO..",
+          ".OSSSSSSSSSSSSSSSO.",
+          ".OsssssssssssssssO.",
+          "OSSsssssssssssssSSO",
+          "OsSSSSSSSSSSSSSSSsO",
+          "OsSSSSSSSSSSSSSSSsO",
+          "OsSSSSSSSSSSSSSSSsO",
+          "OsSSSSSSSSSSSSSSSsO",
+          "OsSSSSSSSSSSSSSSSsO",
+          ".OSSSSSSSSSSSSSSSO.",
+          ".OSSSSSSSSSSSSSSSO.",
+          ".OSSSSSSSSSSSSSSSO.",
+          ".OSSSSSSSSSSSSSSSO.",
+          "..OSSSSSSSSSSSSSO..",
+          "...OOSSsssssSSOO...",
+          ".....OOsssssOO.....",
+          "......OsssssO......",
+          "......OsSSSsO......",
+          ".......OOOOO......."
+        ]
+      }
+    ],
+    "outfit": [
+      {
+        "id": "crew_sweater",
+        "label": "圆领毛衣",
+        "slot": "outfit",
+        "zIndex": 30,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 7,
+        "y": 30,
+        "rows": [
+          ".........OOOOO.........",
+          "......OOOwwwwwOOO......",
+          "....OOcccccccccccOO....",
+          "...OccCkCcccccCkCccO...",
+          "..OccCCkkkkkkkkkCCccO..",
+          "..OccCCkkkkkkkkkCCccO..",
+          ".OccCccCCCCCCCCCccCccO.",
+          ".OccCCcCCCCCCCCCcCCccO.",
+          ".OcccccCCCCCCCCCcccccO.",
+          "OccCSScOCCCCCCCOcSSCccO",
+          "OccSSSSOCCCCCCCOSSSSccO",
+          ".OcSssSOCcCcCcCOSssScO.",
+          "..OOOOO.OOOOOOO.OOOOO.."
+        ]
+      },
+      {
+        "id": "hoodie",
+        "label": "连帽卫衣",
+        "slot": "outfit",
+        "zIndex": 30,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 7,
+        "y": 30,
+        "rows": [
+          ".........OOOOO.........",
+          "......OOOwwwwwOOO......",
+          "....OOCCCcccccCCCOO....",
+          "...OccCccwcccwccCccO...",
+          "..OccCCkkwkkkwkkCCccO..",
+          "..OccCCkkwkkkwkkCCccO..",
+          ".OccCcCCCkCCCkCCCcCccO.",
+          ".OccCCCCCCCCCCCCCCCccO.",
+          ".OcccccCCCCCCCCCcccccO.",
+          "OccCSSCOcccccccOCSSCccO",
+          "OccSSSSOCCCCCCCOSSSSccO",
+          ".OcSssSOcccccccOSssScO.",
+          "..OOOOO.OOOOOOO.OOOOO.."
+        ]
+      },
+      {
+        "id": "cardigan",
+        "label": "针织开衫",
+        "slot": "outfit",
+        "zIndex": 30,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 7,
+        "y": 30,
+        "rows": [
+          ".........OOOOO.........",
+          "......OOOwwwwwOOO......",
+          "....OOccCwwwwwCccOO....",
+          "...OccCCCcwwwcCCCccO...",
+          "..OccCCkkcwwwckkCCccO..",
+          "..OccCCkkcwAwckkCCccO..",
+          ".OccCcCCCcwwwcCCCcCccO.",
+          ".OccCCCCCcwwwcCCCCCccO.",
+          ".OcccccCCcwAwcCCcccccO.",
+          "OccCSSCOCcwwwcCOCSSCccO",
+          "OccSSSSOCcwwwcCOSSSSccO",
+          ".OcSssSOccwwwccOSssScO.",
+          "..OOOOO.OOOOOOO.OOOOO.."
+        ]
+      },
+      {
+        "id": "sailor",
+        "label": "水手领结",
+        "slot": "outfit",
+        "zIndex": 30,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 7,
+        "y": 30,
+        "rows": [
+          ".........OOOOO.........",
+          "......OOOwwwwwOOO......",
+          "....OOccCwwwwwCccOO....",
+          "...OcwwwwwCCCwwwwwcO...",
+          "..OccCwwwAbabAwwwCccO..",
+          "..OccCCwwwAaAwwwCCccO..",
+          ".OccCcCCCCACACCCCcCccO.",
+          ".OccCCCCCCCCCCCCCCCccO.",
+          ".OcccccCCCCCCCCCcccccO.",
+          "OccCSSCOCCCCCCCOCSSCccO",
+          "OccSSSSOCCCCCCCOSSSSccO",
+          ".OcSssSOcccccccOSssScO.",
+          "..OOOOO.OOOOOOO.OOOOO.."
+        ]
+      },
+      {
+        "id": "scarf_knit",
+        "label": "围巾毛衣",
+        "slot": "outfit",
+        "zIndex": 30,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 7,
+        "y": 30,
+        "rows": [
+          ".........OOOOO.........",
+          "....OOOOOwwwwwOOOOO....",
+          "...OAbAbAbAbAbAbAbAO...",
+          "...OAAAAAAAAAAAAAAAO...",
+          "..OcaaaaaaaaaaaaaaacO..",
+          "..OccCCkkkkkkkAbaCccO..",
+          ".OccCcCCCCCCCCAAacCccO.",
+          ".OccCCCCCCCCCCAbaCCccO.",
+          ".OcccccCCCCCCCAAcccccO.",
+          "OccCSSCOCCCCCCaOaSSCccO",
+          "OccSSSSOCCCCCCCOSSSSccO",
+          ".OcSssSOcccccccOSssScO.",
+          "..OOOOO.OOOOOOO.OOOOO.."
+        ]
+      },
+      {
+        "id": "vest",
+        "label": "学院背心",
+        "slot": "outfit",
+        "zIndex": 30,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 7,
+        "y": 30,
+        "rows": [
+          ".........OOOOO.........",
+          "......OOOwwwwwOOO......",
+          "....OOccCwwwwwCccOO....",
+          "...OwwCCCCwAwCCCCwwO...",
+          "..OwwwCkkkkakkkkCwwwO..",
+          "..OwwwCkkkkkkkkkCwwwO..",
+          ".OcwwcCCCCCCCCCCCcwwcO.",
+          ".OcwwwCCCCCCCCCCCwwwcO.",
+          ".OcccccCCCCCCCCCcccccO.",
+          "OccCSSCOCCCCCCCOCSSCccO",
+          "OccSSSSOkkkkkkkOSSSSccO",
+          ".OcSssSOcccccccOSssScO.",
+          "..OOOOO.OOOOOOO.OOOOO.."
+        ]
+      }
+    ],
+    "blush": [
+      {
+        "id": "none",
+        "label": "无",
+        "slot": "blush",
+        "zIndex": 40,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 0,
+        "y": 0,
+        "rows": []
+      },
+      {
+        "id": "soft_blush",
+        "label": "淡粉腮红",
+        "slot": "blush",
+        "zIndex": 40,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 11,
+        "y": 24,
+        "rows": [
+          "pp...........pp"
+        ]
+      },
+      {
+        "id": "freckles",
+        "label": "小雀斑",
+        "slot": "blush",
+        "zIndex": 40,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 1,
+        "x": 11,
+        "y": 24,
+        "rows": [
+          "f.f.........f.f",
+          ".f...........f."
+        ]
+      },
+      {
+        "id": "bandaid",
+        "label": "脸颊创可贴",
+        "slot": "blush",
+        "zIndex": 40,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 1,
+        "x": 23,
+        "y": 24,
+        "rows": [
+          "fef",
+          "fff"
+        ]
+      }
+    ],
+    "frontHair": [
+      {
+        "id": "straight_bangs",
+        "label": "齐刘海",
+        "slot": "frontHair",
+        "zIndex": 60,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 6,
+        "y": 5,
+        "rows": [
+          "........OOOOOOOOO........",
+          ".....OOOHHHHHHHHHOOO.....",
+          "...OOHHHHHHHHHHHHHHHOO...",
+          "..OHHHHHHHHHHHHHHHHHHHO..",
+          ".OHHHHHHHHHHHHHHHHHHHHHO.",
+          ".OHHHHhHHHHHHHHHHHhHHHHO.",
+          "OHHHHlllllHHHHHlllllHHHHO",
+          "OHHHHlllllHHHHHlllllHHHHO",
+          "OHHHHHHHHHhHHHHhHHHHHHHHO",
+          "OHhHHHHHHHHHHHHHHHHHHHhHO",
+          "OhhHHHHHHHHHHHHHHHHHHHhhO",
+          "OhhHHHHHHHHHHHHHHHHHHHhhO",
+          "OhhHhhHHOHHHHHHHOHHhhHhhO",
+          "OhhlOhhhOOhOhOhOOhhhOlhhO",
+          "OhhlOOOO..O.O.O..OOOOlhhO",
+          "OhhHO...............OHhhO",
+          "OhhHO...............OHhhO",
+          ".OhHO...............OHhO.",
+          ".OhHO...............OHhO.",
+          ".OhHO...............OHhO.",
+          ".OhhO...............OhhO.",
+          ".OhhO...............OhhO.",
+          "..OO.................OO.."
+        ]
+      },
+      {
+        "id": "center_part",
+        "label": "中分刘海",
+        "slot": "frontHair",
+        "zIndex": 60,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 6,
+        "y": 5,
+        "rows": [
+          "........OOOOOOOOO........",
+          ".....OOOHHHHHHHHHOOO.....",
+          "...OOHHHHHHHHHHHHHHHOO...",
+          "..OHHHHHHHHHHHHHHHHHHHO..",
+          ".OHHHHHHHHHHHHHHHHHHHHHO.",
+          ".OHHHHhHHHHHHHHHHHhHHHHO.",
+          "OHHHHlllllHHHHHlllllHHHHO",
+          "OHHHHlllllHHHHHlllllHHHHO",
+          "OHHHHHHHHHhHHHHhHHHHHHHHO",
+          "OHhHHHHHHHHHHHHHHHHHHHhHO",
+          "OhhHHHHHHHHHHHHHHHHHHHhhO",
+          "OhhHHHHHHHHOhOHHHHHHHHhhO",
+          "OhhHhhHHHHO.O.OHHHHhhHhhO",
+          "OhhlhhhhOO.....OOhhhhlhhO",
+          "OhhlOOOO.........OOOOlhhO",
+          "OhhHO...............OHhhO",
+          "OhhHO...............OHhhO",
+          ".OhHO...............OHhO.",
+          ".OhHO...............OHhO.",
+          ".OhHO...............OHhO.",
+          ".OhHO...............OHhO.",
+          ".OhhO...............OhhO.",
+          ".OhhO...............OhhO.",
+          "..OO.................OO.."
+        ]
+      },
+      {
+        "id": "side_sweep",
+        "label": "斜刘海",
+        "slot": "frontHair",
+        "zIndex": 60,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 6,
+        "y": 5,
+        "rows": [
+          "........OOOOOOOOO........",
+          ".....OOOHHHHHHHHHOOO.....",
+          "...OOHHHHHHHHHHHHHHHOO...",
+          "..OHHHHHHHHHHHHHHHHHHHO..",
+          ".OHHHHHHHHHHHHHHHHHHHHHO.",
+          ".OHHHHhHHHHHHHHHHHhHHHHO.",
+          "OHHHHlllllHHHHHlllllHHHHO",
+          "OHHHHlllllHHHHHlllllHHHHO",
+          "OHHHHHHHHHhHHHHhHHHHHHHHO",
+          "OHhHHHHHHHHHHHHHHHHHHHhHO",
+          "OhhHHHHHHHHHHHHHHHHHHHhhO",
+          "OhhHHHHHHHHHHHHOOOHHHHhhO",
+          "OhhHHHHHHHhhOOO...OhhHhhO",
+          "OhhlhhhhhOOO.......OhlhhO",
+          "OhhlOOOOO...........OlhhO",
+          "OhhHO...............OHhhO",
+          "OhhHO...............OHhhO",
+          ".OhHO...............OHhO.",
+          ".OhHO...............OHhO.",
+          ".OhhO...............OhhO.",
+          ".OhhO...............OhhO.",
+          "..OO.................OO.."
+        ]
+      },
+      {
+        "id": "fluffy_short",
+        "label": "蓬松短碎",
+        "slot": "frontHair",
+        "zIndex": 60,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 5,
+        "y": 5,
+        "rows": [
+          ".........OOOOOOOOO.........",
+          "......OOOHHHHHHHHHOOO......",
+          "....OOHHHHHHHHHHHHHHHOO....",
+          "...OHHHHHHHHHHHHHHHHHHHO...",
+          "..OHHHHHHHHHHHHHHHHHHHHHO..",
+          "..OHHHHhHHHHHHHHHHHhHHHHO..",
+          ".OHHHHlllllHHHHHlllllHHHHO.",
+          ".OHHHHlllllHHHHHlllllHHHHO.",
+          ".OHHHHHHHHHhHHHHhHHHHHHHHO.",
+          ".OHhHHHHHHHHHHHHHHHHHHHhHO.",
+          ".OhhHHHHHHHHHHHHHHHHHHHhhO.",
+          ".OhhHHHHHHOHHHOHHHOHHHHhhO.",
+          ".OhhHhhhOHOHOHOHOHOhhhHhhO.",
+          ".OhhlOhO.O.OOhOO.O.OhOlhhO.",
+          ".OhhlOO......O......OOlhhO.",
+          "OHhhHO...............OHhhHO",
+          "OhhhHO...............OHhhhO",
+          ".OOhhO...............OhhOO.",
+          "..OhhO...............OhhO..",
+          "...OO.................OO..."
+        ]
+      },
+      {
+        "id": "hime_cut",
+        "label": "公主切",
+        "slot": "frontHair",
+        "zIndex": 60,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 6,
+        "y": 5,
+        "rows": [
+          "........OOOOOOOOO........",
+          ".....OOOHHHHHHHHHOOO.....",
+          "...OOHHHHHHHHHHHHHHHOO...",
+          "..OHHHHHHHHHHHHHHHHHHHO..",
+          ".OHHHHHHHHHHHHHHHHHHHHHO.",
+          ".OHHHHhHHHHHHHHHHHhHHHHO.",
+          "OHHHHlllllHHHHHlllllHHHHO",
+          "OHHHHlllllHHHHHlllllHHHHO",
+          "OHHHHHHHHHhHHHHhHHHHHHHHO",
+          "OhHHHHHHHHHHHHHHHHHHHHHhO",
+          "OhHHHHHHHHHHHHHHHHHHHHHhO",
+          "OhHHHHHHHHHHHHHHHHHHHHHhO",
+          "OhHHHHHHHHHHHHHHHHHHHHHhO",
+          "OhHHhhOOOOOOOOOOOOOhhHHhO",
+          "OhHlOO.............OOlHhO",
+          "OhHlO...............OlHhO",
+          "OhHlO...............OlHhO",
+          "OhhHO...............OHhhO",
+          "OhhHO...............OHhhO",
+          "OhhHO...............OHhhO",
+          ".OhHO...............OHhO.",
+          ".OhHO...............OHhO.",
+          ".OhHO...............OHhO.",
+          "..OhhO.............OhhO..",
+          "...OO...............OO..."
+        ]
+      },
+      {
+        "id": "curly_puff",
+        "label": "微卷蓬松",
+        "slot": "frontHair",
+        "zIndex": 60,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 5,
+        "y": 5,
+        "rows": [
+          ".........OOOOOOOOO.........",
+          "......OOOHHHHHHHHHOOO......",
+          "....OOHHHHHHHHHHHHHHHOO....",
+          "...OHHHHHHHHHHHHHHHHHHHO...",
+          "..OHHHHHHHHHHHHHHHHHHHHHO..",
+          "..OHHHHhHHHHHHHHHHHhHHHHO..",
+          ".OHHHHlllllHHHHHlllllHHHHO.",
+          ".OHHHHlllllHHHHHlllllHHHHO.",
+          "OHHHHHHHHHHhHHHHhHHHHHHHHHO",
+          "OHHhHHHHHHHHHHHHHHHHHHHhHHO",
+          ".OhhHHHHHHHHHHHHHHHHHHHhhO.",
+          ".OhhHHHHHHHHHHHHHHHHHHHhhO.",
+          "OHhhHhHHHOHHHOHHHOHHHhHhhHO",
+          "OHhhlOhOOOhhO.OhhOOOhOlhhHO",
+          ".OhhlOO...OO...OO...OOlhhO.",
+          ".OhhHO...............OHhhO.",
+          ".OhhHO...............OHhhO.",
+          "OhOhHO...............OHhOhO",
+          "OhOhHO...............OHhOhO",
+          ".OOhHO...............OHhOO.",
+          "..OhhO...............OhhO..",
+          "..OhhO...............OhhO..",
+          "...OO.................OO..."
+        ]
+      }
+    ],
+    "eyewear": [
+      {
+        "id": "none",
+        "label": "无眼镜",
+        "slot": "eyewear",
+        "zIndex": 70,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 4,
+        "x": 0,
+        "y": 0,
+        "rows": []
+      },
+      {
+        "id": "round_glasses",
+        "label": "圆框眼镜",
+        "slot": "eyewear",
+        "zIndex": 70,
+        "tags": [
+          "glasses"
+        ],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": "dot",
+        "weight": 2,
+        "x": 10,
+        "y": 19,
+        "rows": [
+          "..rrrrr...rrrrr..",
+          ".rg....r.rg....r.",
+          "rr.....rrr.....rr",
+          ".r.....r.r.....r.",
+          ".r.....r.r.....r.",
+          ".r.....r.r.....r.",
+          "..rrrrr...rrrrr.."
+        ]
+      },
+      {
+        "id": "half_rim",
+        "label": "半框眼镜",
+        "slot": "eyewear",
+        "zIndex": 70,
+        "tags": [
+          "glasses"
+        ],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": "dot",
+        "weight": 2,
+        "x": 10,
+        "y": 19,
+        "rows": [
+          ".OOOOOOO.OOOOOOO.",
+          "Org....rOrg....rO",
+          ".r.....r.r.....r.",
+          ".r.....r.r.....r.",
+          ".r.....r.r.....r.",
+          ".r.....r.r.....r.",
+          "..aaaaa...aaaaa.."
+        ]
+      }
+    ],
+    "hairAccessory": [
+      {
+        "id": "none",
+        "label": "无",
+        "slot": "hairAccessory",
+        "zIndex": 80,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 3,
+        "x": 0,
+        "y": 0,
+        "rows": []
+      },
+      {
+        "id": "ahoge",
+        "label": "呆毛",
+        "slot": "hairAccessory",
+        "zIndex": 80,
+        "tags": [
+          "crownHairAcc"
+        ],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 16,
+        "y": 1,
+        "rows": [
+          "...OOO..",
+          "..OllHO.",
+          ".OHHOHhO",
+          "OHlO.OO.",
+          "OHO.....",
+          ".OHO....",
+          ".OHO....",
+          "..O....."
+        ]
+      },
+      {
+        "id": "hairpin",
+        "label": "一字发卡",
+        "slot": "hairAccessory",
+        "zIndex": 80,
+        "tags": [
+          "frontHairAcc"
+        ],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 10,
+        "y": 12,
+        "rows": [
+          "..OO...",
+          ".ObAOO.",
+          ".OOOAaO",
+          "ObAOOO.",
+          ".OOaO..",
+          "...O..."
+        ]
+      },
+      {
+        "id": "ribbon",
+        "label": "侧蝴蝶结",
+        "slot": "hairAccessory",
+        "zIndex": 80,
+        "tags": [
+          "frontHairAcc"
+        ],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 21,
+        "y": 11,
+        "rows": [
+          ".O...O.",
+          "ObOOObO",
+          "OAAbAAO",
+          "OaOaOaO",
+          ".OaOaO.",
+          "..O.O.."
+        ]
+      },
+      {
+        "id": "cat_ears",
+        "label": "猫耳发饰",
+        "slot": "hairAccessory",
+        "zIndex": 80,
+        "tags": [
+          "crownHairAcc"
+        ],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 8,
+        "y": 3,
+        "rows": [
+          "...O.............O...",
+          "..OlO...........OlO..",
+          ".OHHHO.........OHHHO.",
+          ".OHppHO.......OHppHO.",
+          "OhHppHO.......OHppHhO",
+          "OhHHHhO.......OhHHHhO",
+          ".OOOOO.........OOOOO."
+        ]
+      }
+    ],
+    "headgear": [
+      {
+        "id": "none",
+        "label": "无",
+        "slot": "headgear",
+        "zIndex": 90,
+        "tags": [],
+        "conflictsWithTags": [],
+        "forcesEyeStyle": null,
+        "weight": 3,
+        "x": 0,
+        "y": 0,
+        "rows": []
+      },
+      {
+        "id": "beanie",
+        "label": "针织冷帽",
+        "slot": "headgear",
+        "zIndex": 90,
+        "tags": [
+          "fullHat"
+        ],
+        "conflictsWithTags": [
+          "crownHairAcc",
+          "frontHairAcc"
+        ],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 5,
+        "y": 1,
+        "rows": [
+          "..........OOOOOOO..........",
+          ".......OOOaaAaAaaOOO.......",
+          ".....OOaabbbbbbbbbaaOO.....",
+          "....OaaaAbbbbbbbbbAaaaO....",
+          "...OaaAaAAaAAaAAaAAaAaaO...",
+          "..OaaAAaAAaAAaAAaAAaAAaaO..",
+          ".OaaaAAaAAaAAaAAaAAaAAaaaO.",
+          ".OaaaAAaAAaAAaAAaAAaAAaaaO.",
+          ".OaaaAAaAAaAAaAAaAAaAAaaaO.",
+          "ObAbAbAbAbAbAbAbAbAbAbAbAbO",
+          "OAaAaAaAaAaAaAaAaAaAaAaAaAO",
+          "OAaAaAaAaAaAaAaAaAaAaAaAaAO",
+          "OaaaaaaaaaaaaaaaaaaaaaaaaaO",
+          ".OOOOOOOOOOOOOOOOOOOOOOOOO."
+        ]
+      },
+      {
+        "id": "beret",
+        "label": "贝雷帽",
+        "slot": "headgear",
+        "zIndex": 90,
+        "tags": [
+          "fullHat"
+        ],
+        "conflictsWithTags": [
+          "crownHairAcc",
+          "frontHairAcc"
+        ],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 6,
+        "y": 2,
+        "rows": [
+          "..............O............",
+          ".............OaO...........",
+          "........OOOOOAaOOOO........",
+          ".....OOObbbbbbbbbbbOOO.....",
+          "...OOAAAbbbbbbbbbbbAAAOO...",
+          "..OAAAAAbbbbbbbbbbbAAAAAO..",
+          ".OAAAAAAAAAAAAAAAAAAAAAAAO.",
+          "OAAAAAAAAAAAAAAAAAAAAAAAAAO",
+          ".OAAAAAAAAAAAAAAAAAAAAAAAO.",
+          "..OaaaaaaaaaaaaaaaaaaaaaO..",
+          "..OaaaaaaaaaaaaaaaaaaaOO...",
+          "...OOOOOaaaaaaaaaaaOOO.....",
+          "........OOOOOOOOOOO........"
+        ]
+      },
+      {
+        "id": "studio_phones",
+        "label": "监听耳机",
+        "slot": "headgear",
+        "zIndex": 90,
+        "tags": [
+          "headphones"
+        ],
+        "conflictsWithTags": [
+          "crownHairAcc"
+        ],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 5,
+        "y": 4,
+        "rows": [
+          "........OOOOOOOOOOO........",
+          ".....OOOAbbbbbbbbbAOOO.....",
+          "....OAAAaaaaaaaaaaaAAAO....",
+          "...OOaaaOOOOOOOOOOOaaaOO...",
+          "..OAAOOO...........OOOAAO..",
+          ".OAaaO...............OaaAO.",
+          ".OAOO.................OOAO.",
+          ".OAO...................OAO.",
+          ".OAO...................OAO.",
+          "OaAO...................OAaO",
+          "OaaO...................OaaO",
+          "OaaO...................OaaO",
+          "OaaO...................OaaO",
+          "OaaO...................OaaO",
+          ".OaaO.................OaaO.",
+          "OAAaO.................OaAAO",
+          "ObAaO.................OaAbO",
+          "ObAaO.................OaAbO",
+          "ObAaO.................OaAbO",
+          "ObAaO.................OaAbO",
+          "OAAaO.................OaAAO",
+          ".OaaO.................OaaO.",
+          "..OO...................OO.."
+        ]
+      },
+      {
+        "id": "cat_phones",
+        "label": "猫耳耳机",
+        "slot": "headgear",
+        "zIndex": 90,
+        "tags": [
+          "headphones",
+          "crownHeadgear"
+        ],
+        "conflictsWithTags": [
+          "crownHairAcc"
+        ],
+        "forcesEyeStyle": null,
+        "weight": 2,
+        "x": 5,
+        "y": 1,
+        "rows": [
+          ".......O...........O.......",
+          "......ObO.........ObO......",
+          ".....OApAO.......OApAO.....",
+          ".....OAppAOOOOOOOAppAO.....",
+          ".....OaAAabbbbbbbaAAaO.....",
+          "....OAAAaaaaaaaaaaaAAAO....",
+          "...OOaaaOOOOOOOOOOOaaaOO...",
+          "..OAAOOO...........OOOAAO..",
+          ".OAaaO...............OaaAO.",
+          ".OAOO.................OOAO.",
+          ".OAO...................OAO.",
+          ".OAO...................OAO.",
+          "OaAO...................OAaO",
+          "OaaO...................OaaO",
+          "OaaO...................OaaO",
+          "OaaO...................OaaO",
+          "OaaO...................OaaO",
+          ".OaaO.................OaaO.",
+          "OAAaO.................OaAAO",
+          "ObAaO.................OaAbO",
+          "ObAaO.................OaAbO",
+          "ObAaO.................OaAbO",
+          "ObAaO.................OaAbO",
+          "OAAaO.................OaAAO",
+          ".OaaO.................OaaO.",
+          "..OO...................OO.."
+        ]
+      }
+    ]
+  }
+}

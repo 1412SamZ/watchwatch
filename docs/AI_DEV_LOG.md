@@ -50,6 +50,9 @@
 - **当前阶段目标**：完成公开仓库脱敏与基线建档，保持 `WATCHWATCH_G1=PASS` 与桌面端/真机稳定联调。
 - **当前进度**：
   - 核心链路（Watch 像素办公室 + 等宽名牌 / iPhone TLS 中继 / macOS 服务端）已通过真机 Debug 联调与 G1 门禁。
+  - Watch 端已完成「下班休息区」与工作模式（`OfficeLifecycle.swift` + 第 3 页 `LoungeView` 纯列表，保持 3 个竖向滑页不变；默认模式 2 `下班进休息区`，支持模式 1 `纯上班模式`、`待处理视同为更新`、`下班时长`/`休息区保留` 可设、过期删除再返回换新随机形象、共享 `assignmentRoster` 保障头像与工位一致）；`G1`（21/21）/`CAP`（11/11）/`CR` 全 `PASS`（`RV` 止损于 R3 后修补 3 项并补单测 14–17），已获 Apple Watch Series 11 真机 **`user_verified`**。
+  - 真机反馈修复 `allowDLCForUnmatched == true` 跳过 Pass 1 强制匹配已获用户真机确认（`user_verified`：“是只有一个gemini了”）。
+  - Watch 端已升级为 **37×44 全拆层模块化拼装角色**（`Assets/ChibiSprites/modular_parts.json` + `ModularCharacterRecipe` 捏人就绪数据结构）+ 统一 `pickLeastUsed` 最少出现优先算法（同时覆盖 DLC 精确匹配/非匹配混池、拆层部件/色盘与旧版兜底）+ 手办柜严格仅展示 DLC；`G1` / `CAP` / `RV` R2 / `CR` 全部 `PASS`，已并入真机包。
   - Watch 端 Q 版基础 6 角色模块化装扮 + 16 位 AI 娘 DLC 自动识别/混池开关 + Cover Flow 手办柜已推送至 `origin/main` @ `345b93d`（零 Skill 文件混入），并已安装至 Apple Watch Series 11 真机获用户确认（`user_verified`）。
   - 独立 Skill 仓已拆分为 [1412SamZ/app-delivery-framework-skill](https://github.com/1412SamZ/app-delivery-framework-skill)（`39fff6a`）与 [1412SamZ/art-review-skill](https://github.com/1412SamZ/art-review-skill)（`27cf0ee`）；`vendor/jacobin/` 冻结在 `aa8688f`（Issues `#8/#9/#10` 已标 `do-not-merge`）。
   - `LocalAgentScanner.swift` 已移除 `immutable=1` 并通过 WAL 新帧 + 缺失保留缓存测试及本机 TLS 实测。
@@ -62,9 +65,16 @@
 - [x] 初始化外层 Git 仓库、脱敏公开配置并推送至 GitHub 公开仓库
 - [x] 完成 6 位原创模块化 B 角色 + 16 位 AI 娘 DLC（逐角色开关 + `允许非对应模型` 同优先级高优先混池）+ Cover Flow 手办柜与 `CAP` 矩阵门禁（`345b93d`，Watch Series 11 真机 `user_verified`）
 - [x] 拆分独立仓 `app-delivery-framework-skill`（`39fff6a`）与 `art-review-skill`（`27cf0ee`），冻结 `jacobin`（`#8/#9/#10` 标 `do-not-merge`）
+- [x] 完成 `37×44` 全拆层模块化角色拼装（`ModularCharacterRecipe` 捏人就绪）+ 统一 `pickLeastUsed` 算法 + 手办柜严格隔离 DLC（`G1` / `CAP` / `RV` R2 / `CR` 全 `PASS`）
+- [x] 完成交互式 `app-delivery-framework-skill` 全链路接线：`.agents/skills.json` 改挂新独立 Skill 仓、`AGENTS.md` 固化角色非写死约束与 `P0`/`H2`/`P3`/`P4`、`capture-ui-matrix.sh` 实跑复用通用 `compose-matrix.py`（`app-delivery-framework-skill` 空数组修复已推送 `6addb38`）
 - [x] 清理 `watchwatch` 本地未提交的旧副本 `docs/art-rubric.md`、`scripts/review-ui-codex.sh`，并更新 `AGENTS.md` 门禁指向新独立 Skill 仓
+- [x] 修复 `allowDLCForUnmatched == true` 时仍强制匹配 cloned Gemini 的真机缺陷（Watch Series 11 `user_verified`）
+- [x] 完成「下班休息区」`LoungeView` 纯列表、`模式 1/2`、`待处理视同为更新`、可配下班/保留时长、过期删除重随新形象及共享名册（`G1`/`CAP`/`CR` `PASS`，已推真机）
+- [x] 在 Watch Series 11 真机验收新版「休息区」列表、规则切换与自动下班（`user_verified`）并合入 `main`
+- [ ] 按需基于 `ModularCharacterRecipe` + `customRecipes` 钩子开发自定义「捏人」编辑 UI
+- [ ] 按需跟进 `rv-modular-r2.txt` 3 条非阻塞备注（调色板重复 ID 防 `Dictionary(uniqueKeysWithValues:)`、`FigurineCoverFlowView` 初始化缓存过滤、混合 `customRecipes` 抢占说明与测试）及 `CR` 提及的既有 `DEMO` 角标与盆栽微重叠
 - [ ] 将 iPhone 与 Apple Watch 从 Debug 切换为 `Release` 构建并做 `Power Profiler` 真实耗电（`%/h`）与 30 分钟稳定性测量
-- [ ] 下一个真实需求中首次实跑 `app-delivery-framework-skill` 的 `scripts/review-code-codex.sh` 与 `art-review-skill` 的 `scripts/review-visual-codex.sh`
+- [x] 首次实跑 `app-delivery-framework-skill` 的 `scripts/review-code-codex.sh` 与 `art-review-skill` 的 `scripts/review-visual-codex.sh`（均已跑通并记入 `RV` R2 / `CR` R2）
 - [ ] 按需跟进 `rv-codex-final5.txt` 剩余 3 条非阻塞防御性备注（`characters.json` 缺失兜底、`assignCharacters` 校验前置、Cover Flow 同角色跨态差异帧）
 
 ## 9. 当前难点与阻塞（Blockers）
@@ -82,8 +92,34 @@
 - **调试快照防 `WatchConnectivity` 竞态**：`CAP` 使用 `-wwDemoSnapshot` 时必须停用 `activateWatchConnectivity()`，否则后台 iPhone 推送会覆写测试 fixture 导致不同状态截图完全一致。
 - **AI 娘 2 字母关键词防误伤**：`cc` / `cx` / `ag` 仅精确匹配 `sourcePrefix` 或分词，否则 `image-generator` 会误匹配 `ag`（Gemini）。
 - **无状态盲审 3 轮止损**：连续跨模型盲审每轮易提出新的假设性防御建议；修复真实阻断缺陷并过门禁后按 3 轮上限止损并记录备注。
+- **外部 `review-code-codex.sh` 空数组坑**：在 `set -u` 下未传 `--model` 会触发 `MODEL_ARGS[@]: unbound variable`；调用时显式传 `--model gpt-6.3-astra` 与 `--g1-file`。
+- **DLC 匹配字段口径**：`matchesDLC` 读取 `matchKeywords` 而非 `providerHints`。
+- **拆层部件视觉占比均衡**：`eyewear`（3 项）与 `headgear`（5 项）若直接等权 `pickLeastUsed`，办公室易出现 67% 眼镜与 80% 帽子/耳机；改用 `pickLeastUsed` 分桶（眼镜 `1/3`、头饰 `1/2`）并让 `recordUsage` 同步计入分桶，既保持未出现优先又让表情和发型层次透气。
 
 ## 11. 变更记录（倒序排列，最新置于顶部）
+
+### [2026-12-27] 下班休息区（纯列表）、工作模式切换、可配阈值与重随外观
+- **变更摘要**：
+  - `Added`: `Sources/WatchWatchCore/OfficeLifecycle.swift`（`OfficeWorkMode`: `loungeEnabled` 默认 / `workOnly`；`OfficeLifecycleConfig`: `idleToLoungeMinutes` 默认 `30m`、`loungeExpireHours` 默认 `24h`、`treatRequiresActionAsUpdated` 默认 `true`；`AgentLifecycleEntry` 持久化 `generation`、`retiredStateMs`、`lastActiveSeenMs`、`lastIdleStateMs`、`lastRestingSnapshot`；`.running` 常驻工位；一次性 `nextDeadlineMs` 定时器；休眠跨过超期直醒重随；淘汰优先保活 `liveIds`）；`OfficeMainView.swift` 第 3 页新增 `办公室与休息区` → `LoungeView`（纯列表，复用像素头像，不新增 `verticalPage` 页数）。
+  - `Changed`: `PixtuoidAssets.swift` 与 `PixelOfficeRenderer.swift` 新增 `seedOverrides`、`assignmentRoster`（active + lounge 统一分配一次，杜绝头像与工位撞脸）与 `renderAvatarThumbnail`；`WatchSessionReceiver.swift` 接入持久化设置与 Demo `initialRecords` 隔离；`generate-xcodeproj.py` 注册 `OfficeLifecycle.swift`；`capture-ui-matrix.sh` 新增 `09_lounge_list`/`09b_lounge_office` 与 `matrix_lounge.png`。
+  - `Fixed`: 同步闭环 `allowDLCForUnmatched == true` 跳过 Pass 1 强制匹配（Watch 真机 `user_verified` 仅 1 个 Gemini 娘）；闭环 `RV` R1–R3 共 11 项边界（长任务 `.running` 保护、一次性定时下班、休眠跨超期直醒重随、`expire < idle` 一致性、缓存待处理告警开关恢复、淘汰保活 `liveIds`、`Demo` 记录隔离）。
+- **验证情况**：
+  - `artifact_verified`：`WATCHWATCH_G1=PASS`（21/21 Release 单测 + Xcode 模拟器双端编译）；`CR`（`cr-lounge-final.txt`）**`VERDICT: PASS`（0 缺陷）**；`RV` 跑满 3 轮止损（R3 后最后 3 项已修并补齐断言 14–17，未开第 4 轮）。
+  - `runtime_verified`：`WATCHWATCH_CAP=PASS`（11/11 截图，含 `matrix_lounge.png`）。
+  - `user_verified`：Gemini 单席修复、拆层模块化角色与「下班休息区」新版均已获 Apple Watch Series 11 真机确认（“我测试通过”）。
+
+### [2026-12-27] 全拆层模块化角色拼装、统一最少出现优先算法与手办柜 DLC 隔离
+- **变更摘要**：
+  - `Added`: `scripts/build-modular-parts.py` 与规范化 `37×44` 部件包 `Assets/ChibiSprites/modular_parts.json`（`backHair:6`、`body:1`、`outfit:6`、`blush:4`、`frontHair:6`、`eyewear:3`、`hairAccessory:5`、`headgear:5`、4 组独立色盘、5 种眼型、`5×5` 镜片净空断言、`fullHat`/`headphones` 冲突标签）；`Sources/WatchWatchCore/ModularCharacter.swift`（`Codable` `ModularCharacterRecipe`、`normalized(using:)` 兼容校验、`ModularRecipeGenerator` 与 `AssignedAvatar`，预留 `customRecipes` 钩子备后续「捏人」）。
+  - `Changed`: `PixtuoidAssets.swift` 抽出共用 `pickLeastUsed`（`count == 0` 未出现优先，按 `(createdMs, id)` 到达序固定老 Agent，Pass 1 精确匹配优先于 Pass 2 未匹配混池），覆盖 DLC 精确/混池、拆层部件/色盘（含眼镜 `1/3`、头饰 `1/2` 分桶）与旧版底模兜底；`PixelOfficeRenderer.swift` 接入 `decodedModular`（`96` 条缓存淘汰）与 `customModularRecipes`；`generate-xcodeproj.py` 注册并断言 `modular_parts.json`。
+  - `Fixed`: `loadShowcaseFromBundle` 兜底改为仅返回 `dlcCharacters`（不再回退 `allCharacters`），`WatchSessionReceiver` / `OfficeMainView` / `FigurineCoverFlowView` 统一过滤 `isDLC`，确保基础/拆层角色绝不进入手办柜；`RV` R1 修复 `recordUsage` 分桶计数、缓存上限、`XCTUnwrap` 渲染测试断言与混合到达回归测试。
+- **涉及核心文件**：`scripts/build-modular-parts.py`、`Assets/ChibiSprites/modular_parts.json`、`Sources/WatchWatchCore/ModularCharacter.swift`、`Sources/WatchWatchCore/PixtuoidAssets.swift`、`Sources/WatchWatchCore/PixelOfficeRenderer.swift`、`WatchWatchApp/Watch/WatchSessionReceiver.swift`、`WatchWatchApp/Watch/OfficeMainView.swift`、`WatchWatchApp/Watch/FigurineCoverFlowView.swift`、`scripts/generate-xcodeproj.py`、`WatchWatch.xcodeproj/project.pbxproj`、`Tests/WatchWatchCoreTests/WatchWatchCoreTests.swift`、`.agents/skills.json`、`AGENTS.md`、`scripts/capture-ui-matrix.sh`
+- **补充**：`app-delivery-framework-skill` 已提交推送 `6addb38`（空数组修复，已在本次无 `--model` 实跑 `RV` 验证通过）与 `549582a`（`P1a`/`P1b`）；真机反馈修复已落地——`allowDLCForUnmatched == true` 时跳过 Pass 1 强制匹配（6 个全 Gemini + 开 `gemini` 只出 1 席），`G1`/`CAP`/`RV`/`CR` 全 `PASS` 并已重装启动至 Watch Series 11（`user_verified` 待确认）；另记 2 条 `rv-dlc-pool-fix.txt` 新 Low 备注（旧注释清理、回归断言补 non-nil 计数）。
+- **验证情况**：
+  - `artifact_verified`：`WATCHWATCH_G1=PASS`（20 项 Release 单测全绿 + 服务端 + `zero-reinit` + Swift 6 隔离 + TLS pin + iOS/Watch Xcode 模拟器编译）；`RV` R2 **`APPROVE` / `CODE_REVIEW=PASS`**（0 Blocking，余 3 条非阻塞备注见 Todo）；`CR`（`cr-modular-office-r2.txt` 与 `cr-modular-coverflow.txt`）均 **`VERDICT: PASS`**（仅记 1 条既有 `DEMO` 角标与盆栽微重叠非阻断项）。
+  - `runtime_verified`：`WATCHWATCH_CAP=PASS`（9/9 模拟器截图首轮成功，`mean_diff 1.74–41.67`）。
+  - `user_verified`：待安装新版至 Watch 真机验收（旧基线 `345b93d` 曾获真机确认）。
+- **下一步**：提交改动，按需安装新版 Watch 真机确认；后续可直接基于 `ModularCharacterRecipe` + `customRecipes` 接「捏人」界面，或切 `Release` 测 `Power Profiler` 耗电。
 
 ### [2026-12-27] 模块化角色、16 DLC 规则、Cover Flow、真机确认与 Skill 独立拆仓
 - **变更摘要**：

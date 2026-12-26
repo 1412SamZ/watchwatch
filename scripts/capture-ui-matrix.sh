@@ -33,7 +33,8 @@ for f in \
   01_office_deepseek_match.png 02_office_none.png 03_office_unmatched_pool.png 04_dlc_menu.png \
   04b_dlc_menu_scrolled.png \
   05_cf_deepseek.png 06_cf_gemini.png 07_cf_mistral_wait.png 08_cf_doubao_idle.png \
-  matrix_office_dlc.png matrix_coverflow.png matrix_dlc_menu.png; do
+  09_lounge_list.png 09b_lounge_office.png \
+  matrix_office_dlc.png matrix_coverflow.png matrix_dlc_menu.png matrix_lounge.png; do
   rm -f "$OUT_DIR/$f"
 done
 
@@ -113,6 +114,8 @@ capture_one "05_cf_deepseek"           -wwTab coverflow -wwCoverIndex "$IDX_DEEP
 capture_one "06_cf_gemini"             -wwTab coverflow -wwCoverIndex "$IDX_GEMINI"   -wwCoverState working
 capture_one "07_cf_mistral_wait"       -wwTab coverflow -wwCoverIndex "$IDX_MISTRAL"  -wwCoverState waiting
 capture_one "08_cf_doubao_idle"        -wwTab coverflow -wwCoverIndex "$IDX_DOUBAO"   -wwCoverState idle
+capture_one "09_lounge_list"           -wwLoungeDemo  -wwTab lounge  -wwOfficeMode loungeEnabled -wwIdleMins 30 -wwDLCMode deepseek -wwDLCUnmatched 0
+capture_one "09b_lounge_office"        -wwLoungeDemo  -wwTab office  -wwOfficeMode loungeEnabled -wwIdleMins 30 -wwDLCMode deepseek -wwDLCUnmatched 0
 
 # Delegate blank checks, pairwise pixel-diff assertions, and labeled matrix composition
 # to the shared app-delivery-framework-skill compose-matrix.py script.
@@ -182,10 +185,25 @@ write_spec("dlc_menu.json", {
         {"a": "04_dlc_menu.png", "b": "04b_dlc_menu_scrolled.png", "box": menu_body, "min_diff": 2.0},
     ],
 })
+
+write_spec("lounge.json", {
+    "title": "WatchWatch P3 CAP · Off-Duty Lounge & Filtered Office",
+    "out": str(out / "matrix_lounge.png"),
+    "cols": 2,
+    "min_stddev": 8.0,
+    "items": [
+        {"label": "09 · Lounge List (3 resting)", "path": str(out / "09_lounge_list.png")},
+        {"label": "09b · Office (3 active desks)", "path": str(out / "09b_lounge_office.png")},
+    ],
+    "distinct": [
+        {"a": "09_lounge_list.png", "b": "09b_lounge_office.png", "box": office_body, "min_diff": 5.0},
+    ],
+})
 PY
 
 python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/office_dlc.json"
 python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/coverflow.json"
 python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/dlc_menu.json"
+python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/lounge.json"
 
 echo "WATCHWATCH_CAP=PASS out=$OUT_DIR"

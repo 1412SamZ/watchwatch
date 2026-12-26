@@ -139,9 +139,16 @@ public struct RenderMetrics: Sendable, Equatable {
 public final class PixelOfficeRenderer: @unchecked Sendable {
     public let pack: PixtuoidSpritePack
     public let chibiPack: ChibiCharacterPack?
+    public let modularPack: ModularPartPack?
     public let extraShowcaseDLCs: [ChibiCharacterData]
     public var enabledDLCIds: Set<String> = ["deepseek"]
     public var allowDLCForUnmatched: Bool = false
+    /// Optional per-agent overrides ready for future custom character creator ("捏人").
+    public var customModularRecipes: [UInt64: ModularCharacterRecipe] = [:]
+    /// Optional per-agent appearance seeds (bumped after an agent expires and returns fresh).
+    public var seedOverrides: [UInt64: UInt64] = [:]
+    /// Optional combined roster (active + resting) so office desks and Lounge thumbnails share ONE consistent assignment.
+    public var assignmentRoster: [AgentSnapshot]?
     public var metrics = RenderMetrics()
 
     private var cachedBgKey: String?
@@ -162,10 +169,12 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
     public init(
         pack: PixtuoidSpritePack,
         chibiPack: ChibiCharacterPack? = nil,
+        modularPack: ModularPartPack? = nil,
         extraShowcaseDLCs: [ChibiCharacterData] = []
     ) {
         self.pack = pack
         self.chibiPack = chibiPack
+        self.modularPack = modularPack
         self.extraShowcaseDLCs = extraShowcaseDLCs
     }
 
@@ -240,12 +249,27 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         }
 
         // Draw dynamic agents paged cleanly (priority order already sorted in WatchSummary).
-        let assignedChibis = chibiPack?.assignCharacters(
-            for: summary.agents,
+        // When `assignmentRoster` is provided (active + lounge), resolve ONCE on the shared roster
+        // so resting agents and active desks never collide or swap faces across transitions.
+        let rosterForAssignment = assignmentRoster ?? summary.agents
+        let assignedRoster = ChibiCharacterPack.assignAvatars(
+            for: rosterForAssignment,
+            baseCharacters: chibiPack?.baseCharacters ?? [],
+            dlcCharacters: chibiPack?.dlcCharacters ?? [],
             enabledDLCIds: enabledDLCIds,
             allowDLCForUnmatched: allowDLCForUnmatched,
-            extraDLCs: extraShowcaseDLCs
-        ) ?? []
+            extraDLCs: extraShowcaseDLCs,
+            modularPack: modularPack,
+            customRecipes: customModularRecipes,
+            seedOverrides: seedOverrides
+        )
+        var assignedById: [UInt64: AssignedAvatar] = [:]
+        for (idx, a) in rosterForAssignment.enumerated() where idx < assignedRoster.count {
+            if let av = assignedRoster[idx] {
+                assignedById[a.id] = av
+            }
+        }
+        let assignedAvatars: [AssignedAvatar?] = summary.agents.map { assignedById[$0.id] }
         let startIdx = max(0, pageIndex) * layout.desksPerPage
         for slot in layout.slots {
             let agentIdx = startIdx + slot.index
@@ -266,7 +290,7 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
             let isTyping = agent.activity.state == .running
             let isAlert = agent.activity.state == .requiresAction
             let isSleeping = agent.activity.state == .idle || agent.activity.state == .unknown
-            let assignedChibi = agentIdx < assignedChibis.count ? assignedChibis[agentIdx] : nil
+            let assignedAvatar = agentIdx < assignedAvatars.count ? assignedAvatars[agentIdx] : nil
 
             // Ground shadow beneath bay + cozy warm/amber desk lamp glow pool
             fillRect(&workingPixels, w: w, h: h, x: slot.deskOriginX + 1, y: slot.deskOriginY + 26, rw: 54, rh: 5, color: PixtuoidTheme.shadow)
@@ -275,23 +299,34 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
                 drawSoftGlow(&workingPixels, w: w, h: h, cx: slot.deskOriginX + 28, cy: slot.deskOriginY - 2, radius: 27, color: PixtuoidTheme.lampGlowAlert, maxAlpha: pulse)
             } else if isTyping {
                 let pulse: UInt8 = (tick % 2 == 0) ? 54 : 38
-                let glowColor = (assignedChibi?.isDLC == true) ? RGBA8(hex: 0x82b2ff) : PixtuoidTheme.lampGlowWarm
+                let glowColor = (assignedAvatar?.isDLC == true) ? RGBA8(hex: 0x82b2ff) : PixtuoidTheme.lampGlowWarm
                 drawSoftGlow(&workingPixels, w: w, h: h, cx: slot.deskOriginX + 28, cy: slot.deskOriginY - 2, radius: 26, color: glowColor, maxAlpha: pulse)
             } else {
                 drawSoftGlow(&workingPixels, w: w, h: h, cx: slot.deskOriginX + 14, cy: slot.deskOriginY + 6, radius: 16, color: PixtuoidTheme.lampGlowCool, maxAlpha: 8)
             }
 
-            if let chibi = assignedChibi {
-                // Crisp forward-facing Q-chibi sprite with deterministic mix-and-match palette, 4 eye styles,
-                // swappable studio/cat-ear headphones, and unified `- -` dimmed idle state.
+            if let avatar = assignedAvatar {
                 let stateKey = isAlert ? "waiting" : (isTyping ? "working" : "idle")
-                let look = ChibiLook.resolve(for: agent.id, character: chibi)
                 let bobY = (isTyping && tick % 2 == 1) ? 1 : 0
-                if let decoded = decodedChibi(chibi, look: look, stateKey: stateKey, dimIdle: isSleeping, mode: mode) {
-                    let sx = slot.deskOriginX + 28 - chibi.eyeCenterX
-                    let sy = (slot.deskOriginY + 2) - chibi.chinY + bobY
-                    blitDecoded(decoded, into: &workingPixels, w: w, h: h, x: sx, y: sy)
-                    spritesThisFrame += 1
+                switch avatar {
+                case .modular(let recipe):
+                    if let modPack = modularPack,
+                       let decoded = decodedModular(recipe, pack: modPack, stateKey: stateKey, dimIdle: isSleeping, mode: mode) {
+                        let sx = slot.deskOriginX + 28 - modPack.canvas.eyeCenterX
+                        let sy = (slot.deskOriginY + 2) - modPack.canvas.chinY + bobY
+                        blitDecoded(decoded, into: &workingPixels, w: w, h: h, x: sx, y: sy)
+                        spritesThisFrame += 1
+                    }
+                case .dlc(let chibi), .legacyBase(let chibi):
+                    // Fixed DLC or legacy base fallback.
+                    let seedId = seedOverrides[agent.id] ?? agent.id
+                    let look = ChibiLook.resolve(for: seedId, character: chibi)
+                    if let decoded = decodedChibi(chibi, look: look, stateKey: stateKey, dimIdle: isSleeping, mode: mode) {
+                        let sx = slot.deskOriginX + 28 - chibi.eyeCenterX
+                        let sy = (slot.deskOriginY + 2) - chibi.chinY + bobY
+                        blitDecoded(decoded, into: &workingPixels, w: w, h: h, x: sx, y: sy)
+                        spritesThisFrame += 1
+                    }
                 }
             } else {
                 // Deterministic legacy Pixtuoid fallback when chibi pack is absent.
@@ -679,6 +714,174 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         return "\(agent.sourcePrefix.uppercased())·\(clipped)"
     }
 
+    /// Renders a crisp portrait CGImage matching the exact character assigned to `agent` inside `agents`
+    /// (used by the Lounge list so resting agents keep their exact modular/DLC appearance).
+    public func renderAvatarThumbnail(for agent: AgentSnapshot, in agents: [AgentSnapshot]) -> CGImage? {
+        let assigned = ChibiCharacterPack.assignAvatars(
+            for: agents,
+            baseCharacters: chibiPack?.baseCharacters ?? [],
+            dlcCharacters: chibiPack?.dlcCharacters ?? [],
+            enabledDLCIds: enabledDLCIds,
+            allowDLCForUnmatched: allowDLCForUnmatched,
+            extraDLCs: extraShowcaseDLCs,
+            modularPack: modularPack,
+            customRecipes: customModularRecipes,
+            seedOverrides: seedOverrides
+        )
+        guard let idx = agents.firstIndex(where: { $0.id == agent.id }),
+              let avatar = assigned[idx] else {
+            return nil
+        }
+        let sprite: DecodedSprite?
+        switch avatar {
+        case .modular(let recipe):
+            guard let modPack = modularPack else { return nil }
+            sprite = decodedModular(recipe, pack: modPack, stateKey: "idle", dimIdle: false, mode: .v1Optimized)
+        case .dlc(let chibi), .legacyBase(let chibi):
+            let seedId = seedOverrides[agent.id] ?? agent.id
+            let look = ChibiLook.resolve(for: seedId, character: chibi)
+            sprite = decodedChibi(chibi, look: look, stateKey: "idle", dimIdle: false, mode: .v1Optimized)
+        }
+        guard let sp = sprite else { return nil }
+        var copy = sp.pixels
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        return copy.withUnsafeMutableBytes { raw -> CGImage? in
+            guard let ptr = raw.baseAddress,
+                  let ctx = CGContext(
+                      data: ptr,
+                      width: sp.w,
+                      height: sp.h,
+                      bitsPerComponent: 8,
+                      bytesPerRow: sp.w * 4,
+                      space: colorSpace,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  ) else { return nil }
+            return ctx.makeImage()
+        }
+    }
+
+    private func decodedModular(
+        _ rawRecipe: ModularCharacterRecipe,
+        pack: ModularPartPack,
+        stateKey: String,
+        dimIdle: Bool,
+        mode: RenderPowerMode
+    ) -> DecodedSprite? {
+        let recipe = rawRecipe.normalized(using: pack)
+        let cacheKey = "mod|\(recipe.cacheKey)|\(stateKey)|\(dimIdle ? 1 : 0)"
+        if mode == .v1Optimized, let cached = decodedChibiCache[cacheKey] {
+            return cached
+        }
+        let w = pack.canvas.w
+        let h = pack.canvas.h
+        var buf = Array(repeating: RGBA8.clear, count: w * h)
+        let colors = pack.tokenColors(for: recipe)
+
+        func blitPart(_ slot: ModularSlot, id: String) {
+            guard let part = pack.part(in: slot, id: id) else { return }
+            for (dy, row) in part.rows.enumerated() {
+                let py = part.y + dy
+                guard py >= 0 && py < h else { continue }
+                var px = part.x
+                for ch in row {
+                    if ch != ".", px >= 0, px < w, let col = colors[ch] {
+                        buf[py * w + px] = col
+                    }
+                    px += 1
+                }
+            }
+        }
+
+        blitPart(.backHair, id: recipe.backHairId)
+        blitPart(.body, id: pack.validPartId(in: .body, preferred: "round"))
+        blitPart(.outfit, id: recipe.outfitId)
+        blitPart(.blush, id: recipe.blushId)
+
+        // Eyes sit safely inside the canonical 5x5 glasses interior across all 3 states.
+        let eyeCol = colors["d"] ?? RGBA8(hex: 0x1a1626)
+        let hiCol = colors["e"] ?? RGBA8(hex: 0xf8f4ee)
+        let lx = pack.canvas.eyeLeftX
+        let rx = pack.canvas.eyeRightX
+        let baseY = pack.canvas.eyeCenterY
+        let ey = baseY + (stateKey == "waiting" ? -1 : 0)
+
+        func setPx(_ x: Int, _ y: Int, _ color: RGBA8) {
+            guard x >= 0, x < w, y >= 0, y < h else { return }
+            buf[y * w + x] = color
+        }
+
+        if stateKey == "idle" {
+            for dx in -1...1 {
+                setPx(lx + dx, baseY, eyeCol)
+                setPx(rx + dx, baseY, eyeCol)
+            }
+        } else {
+            switch recipe.eyeStyle {
+            case .dot:
+                for dy in -1...1 {
+                    setPx(lx, ey + dy, eyeCol)
+                    setPx(rx, ey + dy, eyeCol)
+                }
+            case .round:
+                for bx in [lx, rx - 1] {
+                    for dy in -1...1 {
+                        setPx(bx, ey + dy, eyeCol)
+                        setPx(bx + 1, ey + dy, eyeCol)
+                    }
+                    setPx(bx, ey - 1, hiCol)
+                }
+            case .sleepy:
+                for bx in [lx, rx] {
+                    for dx in -1...1 { setPx(bx + dx, ey, eyeCol) }
+                    setPx(bx, ey + 1, eyeCol)
+                }
+            case .smile:
+                for bx in [lx, rx] {
+                    setPx(bx - 1, ey + 1, eyeCol)
+                    setPx(bx, ey, eyeCol)
+                    setPx(bx + 1, ey + 1, eyeCol)
+                }
+            case .determined:
+                for bx in [lx, rx - 1] {
+                    setPx(bx, ey, eyeCol)
+                    setPx(bx + 1, ey, eyeCol)
+                    setPx(bx, ey + 1, eyeCol)
+                    setPx(bx + 1, ey + 1, eyeCol)
+                }
+                for bx in [lx, rx] {
+                    for dx in -1...1 { setPx(bx + dx, ey - 1, eyeCol) }
+                }
+                setPx(lx, ey, hiCol)
+                setPx(rx, ey, hiCol)
+            }
+        }
+
+        blitPart(.frontHair, id: recipe.frontHairId)
+        blitPart(.eyewear, id: recipe.eyewearId)
+        blitPart(.hairAccessory, id: recipe.hairAccessoryId)
+        blitPart(.headgear, id: recipe.headgearId)
+
+        if dimIdle {
+            for i in 0..<buf.count where buf[i].a == 255 {
+                let c = buf[i]
+                buf[i] = RGBA8(
+                    r: UInt8(Int((Double(c.r) * 0.72 + 30.0 * 0.28).rounded())),
+                    g: UInt8(Int((Double(c.g) * 0.72 + 32.0 * 0.28).rounded())),
+                    b: UInt8(Int((Double(c.b) * 0.72 + 48.0 * 0.28).rounded())),
+                    a: 255
+                )
+            }
+        }
+        let sprite = DecodedSprite(w: w, h: h, pixels: buf, marks: [:])
+        if mode == .v1Optimized {
+            if decodedChibiCache.count >= 96 {
+                decodedChibiCache.removeAll(keepingCapacity: true)
+            }
+            decodedChibiCache[cacheKey] = sprite
+        }
+        return sprite
+    }
+
     private func decodedChibi(
         _ chibi: ChibiCharacterData,
         look: ChibiLook,
@@ -761,6 +964,9 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         }
         let sprite = DecodedSprite(w: w, h: h, pixels: buf, marks: [:])
         if mode == .v1Optimized {
+            if decodedChibiCache.count >= 96 {
+                decodedChibiCache.removeAll(keepingCapacity: true)
+            }
             decodedChibiCache[cacheKey] = sprite
         }
         return sprite

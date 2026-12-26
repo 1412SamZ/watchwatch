@@ -11,6 +11,11 @@ struct FigurineCoverFlowView: View {
     let characters: [ChibiCharacterData]
     var onDismiss: (() -> Void)? = nil
 
+    /// Base/modular original characters NEVER enter the figurine showcase.
+    private var dlcCharacters: [ChibiCharacterData] {
+        characters.filter { $0.isDLC }
+    }
+
     @State private var crownValue: Double = FigurineCoverFlowView.initialIndexFromArgs()
     @State private var dragOffset: CGFloat = 0
     @State private var statesById: [String: ShowcaseState] = [:]
@@ -78,7 +83,7 @@ struct FigurineCoverFlowView: View {
         return nil
     }
 
-    private var clampedCount: Int { characters.count }
+    private var clampedCount: Int { dlcCharacters.count }
 
     private var currentPosition: Double {
         guard clampedCount > 1 else { return 0 }
@@ -119,8 +124,8 @@ struct FigurineCoverFlowView: View {
                 )
                 .ignoresSafeArea()
 
-                if characters.isEmpty {
-                    Text("未加载手办包")
+                if dlcCharacters.isEmpty {
+                    Text("未安装 DLC 手办包")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 } else {
@@ -177,14 +182,14 @@ struct FigurineCoverFlowView: View {
                         Spacer(minLength: 2)
 
                         // Classic iPod / iPhone 3GS metadata stack.
-                        let current = characters[activeIndex]
+                        let current = dlcCharacters[activeIndex]
                         let curState = state(for: current)
                         VStack(spacing: 1) {
                             Text(current.resolvedTitle)
                                 .font(.system(size: 13, weight: .bold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
-                            Text(current.tagline ?? (current.isDLC ? "DLC 专属手办" : "原创像素手办"))
+                            Text(current.tagline ?? "DLC 专属手办")
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(Color(red: 0.72, green: 0.70, blue: 0.85))
                                 .lineLimit(1)
@@ -236,9 +241,9 @@ struct FigurineCoverFlowView: View {
             )
             .onAppear {
                 crownValue = max(0, min(Double(max(0, clampedCount - 1)), crownValue))
-                if let argState = Self.initialStateArg(), !characters.isEmpty {
-                    let idx = max(0, min(characters.count - 1, Int(crownValue.rounded())))
-                    statesById[characters[idx].id] = argState
+                if let argState = Self.initialStateArg(), !dlcCharacters.isEmpty {
+                    let idx = max(0, min(dlcCharacters.count - 1, Int(crownValue.rounded())))
+                    statesById[dlcCharacters[idx].id] = argState
                 }
                 isCrownFocused = true
                 warmVisibleSprites()
@@ -272,7 +277,7 @@ struct FigurineCoverFlowView: View {
         spriteAreaH: CGFloat,
         reflH: CGFloat
     ) -> some View {
-        let ch = characters[index]
+        let ch = dlcCharacters[index]
         let delta = Double(index) - currentPosition
         let absD = abs(delta)
         // Aligned with activeIndex so border/badge/expression never flicker mid-scroll.
@@ -446,7 +451,7 @@ struct FigurineCoverFlowView: View {
 
     private func warmVisibleSprites() {
         for index in visibleRange {
-            let ch = characters[index]
+            let ch = dlcCharacters[index]
             warmSprite(for: ch, stateKey: state(for: ch).rawValue)
         }
     }

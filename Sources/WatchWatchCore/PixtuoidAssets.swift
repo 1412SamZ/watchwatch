@@ -456,7 +456,7 @@ public final class ChibiCharacterPack: @unchecked Sendable {
         let extraJSONs = (bundle.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? [])
             .filter { url in
                 let name = url.lastPathComponent
-                return name != "sprites.json" && name != "characters.json"
+                return name != "sprites.json" && name != "characters.json" && name != "modular_parts.json"
             }
             .sorted { a, b in
                 // Prefer the unified showcase pack first so ids stay deterministic.
@@ -467,25 +467,45 @@ public final class ChibiCharacterPack: @unchecked Sendable {
         return try? load(baseURL: baseURL, dlcURLs: extraJSONs)
     }
 
-    /// Loads the bundled figurine showcase pack (`ai_girls_showcase.json`).
-    /// Falls back cleanly to base + installed DLC if absent.
+    /// Loads the bundled DLC figurine showcase pack (`ai_girls_showcase.json`).
+    /// Base/modular original characters NEVER enter the figurine showcase.
     public static func loadShowcaseFromBundle(_ bundle: Bundle = .main) -> [ChibiCharacterData] {
         if let url = bundle.url(forResource: "ai_girls_showcase", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let decoded = try? JSONDecoder().decode(ChibiCharacterBundle.self, from: data) {
-            let valid = decoded.characters.filter { $0.isValidGrid }
+            let valid = decoded.characters.filter { $0.isDLC && $0.isValidGrid }
             if !valid.isEmpty {
                 return valid
             }
         }
-        return loadFromBundle(bundle)?.allCharacters ?? []
+        return loadFromBundle(bundle)?.dlcCharacters ?? []
     }
 
-    private static func splitMix64(_ value: UInt64) -> UInt64 {
+    public static func splitMix64(_ value: UInt64) -> UInt64 {
         var z = value &+ 0x9e3779b97f4a7c15
         z = (z ^ (z >> 30)) &* 0xbf58476d1ce4e5b9
         z = (z ^ (z >> 27)) &* 0x94d049bb133111eb
         return z ^ (z >> 31)
+    }
+
+    /// Unified least-used-first deterministic random picker shared by DLCs, legacy base chars, and modular parts.
+    /// Candidates with count 0 (unseen) always outrank seen candidates; ties break uniformly via SplitMix64.
+    public static func pickLeastUsed<T>(
+        from candidates: [T],
+        id: (T) -> String,
+        counts: inout [String: Int],
+        seed: UInt64
+    ) -> T? {
+        guard !candidates.isEmpty else { return nil }
+        var minCount = Int.max
+        for item in candidates {
+            let c = counts[id(item), default: 0]
+            if c < minCount { minCount = c }
+        }
+        let tier = candidates.filter { counts[id($0), default: 0] == minCount }
+        let pick = tier[Int(splitMix64(seed) % UInt64(tier.count))]
+        counts[id(pick), default: 0] += 1
+        return pick
     }
 
     private static func stableIdHash(_ text: String) -> UInt64 {
@@ -522,72 +542,160 @@ public final class ChibiCharacterPack: @unchecked Sendable {
     /// - Pass 1 (exact model/keyword match): every agent matching an enabled DLC's keywords gets that DLC.
     /// - Pass 2 (`allowDLCForUnmatched == true`): remaining enabled DLCs join the random pool for unmatched
     ///   agents with equal priority among themselves and strictly higher priority than original base characters.
-    /// - Pass 3: remaining unmatched agents rotate deterministically through original base characters.
-    public func assignCharacters(
+    /// Assigns DLC, modular layered, or legacy base characters to agents.
+    /// - Agents are iterated in arrival order (`createdMs` asc, `id` asc) so older agents stay stable within each pass.
+    /// - `allowDLCForUnmatched == false`: Pass 1 forces exact provider/keyword matches using `pickLeastUsed`.
+    /// - `allowDLCForUnmatched == true`: Pass 1 is skipped; ALL enabled DLCs enter Pass 2's equal-priority random pool
+    ///   (`count == 0`, max 1 seat per DLC, ahead of modular/base characters), preventing single-model offices from cloning one DLC.
+    /// - Pass 3: honors optional `customRecipes[agent.id]` (future 捏人), else generates a modular layered recipe via `pickLeastUsed`,
+    ///   else falls back to legacy `baseCharacters` via `pickLeastUsed`.
+    /// - `seedOverrides`: optional per-agent appearance seeds (used when a previously retired agent returns with a fresh identity).
+    public static func assignAvatars(
         for agents: [AgentSnapshot],
+        baseCharacters: [ChibiCharacterData],
+        dlcCharacters: [ChibiCharacterData],
         enabledDLCIds: Set<String> = [],
         allowDLCForUnmatched: Bool = false,
-        extraDLCs: [ChibiCharacterData] = []
-    ) -> [ChibiCharacterData?] {
+        extraDLCs: [ChibiCharacterData] = [],
+        modularPack: ModularPartPack? = nil,
+        customRecipes: [UInt64: ModularCharacterRecipe] = [:],
+        seedOverrides: [UInt64: UInt64] = [:]
+    ) -> [AssignedAvatar?] {
         guard !agents.isEmpty else { return [] }
-        var assigned: [ChibiCharacterData?] = Array(repeating: nil, count: agents.count)
+        var assigned: [AssignedAvatar?] = Array(repeating: nil, count: agents.count)
+
+        let arrivalOrder = agents.indices.sorted { a, b in
+            let ca = agents[a].createdMs
+            let cb = agents[b].createdMs
+            if ca != cb { return ca < cb }
+            if agents[a].id != agents[b].id { return agents[a].id < agents[b].id }
+            return a < b
+        }
 
         var seenIds: Set<String> = []
         let enabledDLCs = (dlcCharacters + extraDLCs).filter { ch in
             ch.isDLC && ch.isValidGrid && enabledDLCIds.contains(ch.id) && seenIds.insert(ch.id).inserted
         }
 
-        // Pass 1: exact provider/keyword match for all enabled DLCs.
-        var usedDLCIds: Set<String> = []
-        if !enabledDLCs.isEmpty {
-            for idx in agents.indices {
+        var dlcCounts: [String: Int] = [:]
+
+        // Pass 1: exact provider/keyword match ONLY in forced-match mode (`allowDLCForUnmatched == false`).
+        // When `allowDLCForUnmatched == true`, enabled DLCs act strictly as equal random-pool characters (max 1 seat
+        // per DLC via Pass 2) instead of force-cloning onto every matching-model desk.
+        if !allowDLCForUnmatched && !enabledDLCs.isEmpty {
+            for idx in arrivalOrder {
                 let agent = agents[idx]
-                let matches = enabledDLCs.filter { Self.matchesDLC(agent, dlc: $0) }
-                if !matches.isEmpty {
-                    let pick = matches[Int(Self.splitMix64(agent.id ^ 0xD1C0_0001) % UInt64(matches.count))]
-                    assigned[idx] = pick
-                    usedDLCIds.insert(pick.id)
+                let seedId = seedOverrides[agent.id] ?? agent.id
+                let matches = enabledDLCs.filter { matchesDLC(agent, dlc: $0) }
+                if let pick = pickLeastUsed(
+                    from: matches,
+                    id: { $0.id },
+                    counts: &dlcCounts,
+                    seed: seedId ^ 0xD1C0_0001
+                ) {
+                    assigned[idx] = .dlc(pick)
                 }
             }
         }
 
-        // Pass 2: optional high-priority equal pool for enabled DLCs on unmatched agents.
+        // Pass 2: optional high-priority equal pool for unused enabled DLCs (`count == 0`) on unmatched agents.
         if allowDLCForUnmatched && !enabledDLCs.isEmpty {
-            var remainingPool = enabledDLCs.filter { !usedDLCIds.contains($0.id) }
-            let unmatchedOrder = agents.indices
-                .filter { assigned[$0] == nil }
-                .sorted { a, b in
-                    let ha = Self.splitMix64(agents[a].id ^ 0xA5A5_5A5A_1234_5678)
-                    let hb = Self.splitMix64(agents[b].id ^ 0xA5A5_5A5A_1234_5678)
-                    return ha != hb ? ha < hb : a < b
+            for idx in arrivalOrder where assigned[idx] == nil {
+                let unusedDLCs = enabledDLCs.filter { dlcCounts[$0.id, default: 0] == 0 }
+                guard !unusedDLCs.isEmpty else { break }
+                let seedId = seedOverrides[agents[idx].id] ?? agents[idx].id
+                let seed = seedId ^ stableIdHash("unmatched-dlc-pool")
+                if let pick = pickLeastUsed(
+                    from: unusedDLCs,
+                    id: { $0.id },
+                    counts: &dlcCounts,
+                    seed: seed
+                ) {
+                    assigned[idx] = .dlc(pick)
                 }
-            for idx in unmatchedOrder {
-                guard !remainingPool.isEmpty else { break }
-                let seed = Self.splitMix64(agents[idx].id ^ Self.stableIdHash("unmatched-dlc-pool"))
-                let pickPos = Int(seed % UInt64(remainingPool.count))
-                assigned[idx] = remainingPool.remove(at: pickPos)
             }
         }
 
-        // Pass 3: deterministic agent-ID-seeded base assignment (avoids fixed baseCharacters[0]
-        // on single-agent snapshots and keeps page neighbors distinct when possible).
-        guard !baseCharacters.isEmpty else { return assigned }
-        var usedBaseIndices: Set<Int> = []
-        for idx in 0..<agents.count where assigned[idx] == nil {
-            let start = Int(Self.splitMix64(agents[idx].id ^ 0xBA5E_0001) % UInt64(baseCharacters.count))
-            var chosen = start
-            if usedBaseIndices.count < baseCharacters.count {
-                for step in 0..<baseCharacters.count {
-                    let candidate = (start + step) % baseCharacters.count
-                    if !usedBaseIndices.contains(candidate) {
-                        chosen = candidate
-                        break
-                    }
+        // Pass 3: future custom recipe hook -> modular layered assembly -> legacy base fallback (all least-used first).
+        var modularCounts: [String: Int] = [:]
+        if let modPack = modularPack {
+            // Seed counts with any manually customized recipes first so random arrivals avoid clashing with them.
+            for idx in arrivalOrder where assigned[idx] == nil {
+                let agentId = agents[idx].id
+                if let custom = customRecipes[agentId] {
+                    let normalized = custom.normalized(using: modPack)
+                    ModularRecipeGenerator.recordUsage(of: normalized, counts: &modularCounts)
+                    assigned[idx] = .modular(normalized)
                 }
             }
-            usedBaseIndices.insert(chosen)
-            assigned[idx] = baseCharacters[chosen]
+            for idx in arrivalOrder where assigned[idx] == nil {
+                let seedId = seedOverrides[agents[idx].id] ?? agents[idx].id
+                let recipe = ModularRecipeGenerator.nextRecipe(
+                    for: seedId,
+                    pack: modPack,
+                    counts: &modularCounts
+                )
+                assigned[idx] = .modular(recipe)
+            }
+            return assigned
+        }
+
+        guard !baseCharacters.isEmpty else { return assigned }
+        var baseCounts: [String: Int] = [:]
+        for idx in arrivalOrder where assigned[idx] == nil {
+            let seedId = seedOverrides[agents[idx].id] ?? agents[idx].id
+            if let pick = pickLeastUsed(
+                from: baseCharacters,
+                id: { $0.id },
+                counts: &baseCounts,
+                seed: seedId ^ 0xBA5E_0001
+            ) {
+                assigned[idx] = .legacyBase(pick)
+            }
         }
         return assigned
+    }
+
+    public func assignAvatars(
+        for agents: [AgentSnapshot],
+        enabledDLCIds: Set<String> = [],
+        allowDLCForUnmatched: Bool = false,
+        extraDLCs: [ChibiCharacterData] = [],
+        modularPack: ModularPartPack? = nil,
+        customRecipes: [UInt64: ModularCharacterRecipe] = [:],
+        seedOverrides: [UInt64: UInt64] = [:]
+    ) -> [AssignedAvatar?] {
+        Self.assignAvatars(
+            for: agents,
+            baseCharacters: baseCharacters,
+            dlcCharacters: dlcCharacters,
+            enabledDLCIds: enabledDLCIds,
+            allowDLCForUnmatched: allowDLCForUnmatched,
+            extraDLCs: extraDLCs,
+            modularPack: modularPack,
+            customRecipes: customRecipes,
+            seedOverrides: seedOverrides
+        )
+    }
+
+    /// Backwards-compatible character-only assignment sharing the exact unified least-used-first algorithm.
+    public func assignCharacters(
+        for agents: [AgentSnapshot],
+        enabledDLCIds: Set<String> = [],
+        allowDLCForUnmatched: Bool = false,
+        extraDLCs: [ChibiCharacterData] = []
+    ) -> [ChibiCharacterData?] {
+        assignAvatars(
+            for: agents,
+            enabledDLCIds: enabledDLCIds,
+            allowDLCForUnmatched: allowDLCForUnmatched,
+            extraDLCs: extraDLCs,
+            modularPack: nil
+        ).map { avatar in
+            switch avatar {
+            case .dlc(let ch), .legacyBase(let ch): return ch
+            case .modular, .none: return nil
+            }
+        }
     }
 }
