@@ -1,5 +1,7 @@
 {
   "entries": [
-    { "path": "vendor/jacobin/skills" }
+    { "path": "../app-delivery-framework-skill" },
+    { "path": "../app-delivery-framework-skill/skills" },
+    { "path": "../art-review-skill" }
   ]
 }

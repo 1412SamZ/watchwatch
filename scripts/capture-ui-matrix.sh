@@ -37,7 +37,13 @@ for f in \
   rm -f "$OUT_DIR/$f"
 done
 
-# Preflight Pillow + required DLC showcase asset so CAP never silently fails after 8 captures.
+# Preflight Pillow + compose-matrix.py + required DLC showcase asset so CAP never silently fails after 8 captures.
+APP_FRAMEWORK_DIR="${APP_FRAMEWORK_DIR:-$REPO_ROOT/../app-delivery-framework-skill}"
+COMPOSE_MATRIX="$APP_FRAMEWORK_DIR/scripts/compose-matrix.py"
+if [[ ! -f "$COMPOSE_MATRIX" ]]; then
+  echo "FAIL: compose-matrix.py not found at $COMPOSE_MATRIX (set APP_FRAMEWORK_DIR)" >&2
+  exit 1
+fi
 if ! python3 -c "import PIL" >/dev/null 2>&1; then
   echo "FAIL: python3 Pillow (PIL) is required to build screenshot matrices" >&2
   exit 1
@@ -108,111 +114,78 @@ capture_one "06_cf_gemini"             -wwTab coverflow -wwCoverIndex "$IDX_GEMI
 capture_one "07_cf_mistral_wait"       -wwTab coverflow -wwCoverIndex "$IDX_MISTRAL"  -wwCoverState waiting
 capture_one "08_cf_doubao_idle"        -wwTab coverflow -wwCoverIndex "$IDX_DOUBAO"   -wwCoverState idle
 
-python3 - "$OUT_DIR" <<'PY'
-import pathlib, sys
-from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
+# Delegate blank checks, pairwise pixel-diff assertions, and labeled matrix composition
+# to the shared app-delivery-framework-skill compose-matrix.py script.
+SPEC_DIR="$(mktemp -d)"
+trap 'rm -rf "$SPEC_DIR"' EXIT
+
+python3 - "$OUT_DIR" "$SPEC_DIR" <<'PY'
+import json, pathlib, sys
 
 out = pathlib.Path(sys.argv[1])
+spec_dir = pathlib.Path(sys.argv[2])
 
-def load_font(sz):
-    for fp in ["/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Medium.ttc"]:
-        try:
-            return ImageFont.truetype(fp, sz)
-        except Exception:
-            pass
-    return ImageFont.load_default()
+def write_spec(filename, payload):
+    (spec_dir / filename).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
-def check_nonblank(path):
-    im = Image.open(path).convert("RGB")
-    st = ImageStat.Stat(im)
-    avg_std = sum(st.stddev) / 3.0
-    if avg_std < 8.0:
-        raise SystemExit(f"FAIL: {path.name} looks blank/solid (avg_stddev={avg_std:.2f})")
-    return im
-
-def assert_distinct(name_a, name_b, box=None, min_diff=0.8):
-    a = Image.open(out / name_a).convert("RGB")
-    b = Image.open(out / name_b).convert("RGB")
-    if box:
-        a = a.crop(box)
-        b = b.crop(box)
-    diff = ImageChops.difference(a, b)
-    mean_diff = sum(ImageStat.Stat(diff).mean) / 3.0
-    if mean_diff < min_diff:
-        raise SystemExit(f"FAIL: {name_a} and {name_b} appear visually identical (mean_diff={mean_diff:.3f} < {min_diff})")
-    print(f"DIFF OK {name_a} vs {name_b} (mean_diff={mean_diff:.2f})")
-
-# Reject silent fixture/scroll failures where distinct requested states produce identical frames.
-office_body = (0, 80, 416, 440)
-menu_body = (0, 120, 416, 460)
-assert_distinct("01_office_deepseek_match.png", "02_office_none.png", office_body)
-assert_distinct("01_office_deepseek_match.png", "03_office_unmatched_pool.png", office_body)
-assert_distinct("02_office_none.png", "03_office_unmatched_pool.png", office_body)
-assert_distinct("04_dlc_menu.png", "04b_dlc_menu_scrolled.png", menu_body, min_diff=2.0)
-
-cf_body = (60, 70, 356, 460)
+office_body = [0, 80, 416, 440]
+menu_body = [0, 120, 416, 460]
+cf_body = [60, 70, 356, 460]
 cf_shots = ["05_cf_deepseek.png", "06_cf_gemini.png", "07_cf_mistral_wait.png", "08_cf_doubao_idle.png"]
-for i in range(len(cf_shots)):
-    for j in range(i + 1, len(cf_shots)):
-        assert_distinct(cf_shots[i], cf_shots[j], cf_body, min_diff=5.0)
 
-def make_grid(items, dst_name, title):
-    ims = [(lbl, check_nonblank(out / fn)) for lbl, fn in items]
-    tw = max(im.width for _, im in ims)
-    th = max(im.height for _, im in ims)
-    pad, hdr, cap_h = 16, 44, 28
-    canvas = Image.new("RGB", (tw * 2 + pad * 3, hdr + (th + cap_h) * 2 + pad * 3), (12, 10, 18))
-    dr = ImageDraw.Draw(canvas)
-    ft = load_font(20)
-    fl = load_font(15)
-    dr.text((pad, 12), title, font=ft, fill=(235, 232, 246))
-    for i, (lbl, im) in enumerate(ims):
-        r, c = i // 2, i % 2
-        x = pad + c * (tw + pad)
-        y = hdr + pad + r * (th + cap_h + pad)
-        canvas.paste(im, (x, y))
-        dr.text((x + 4, y + th + 6), lbl, font=fl, fill=(195, 192, 214))
-    dst = out / dst_name
-    canvas.save(dst)
-    print(f"MATRIX OK {dst} ({canvas.size[0]}x{canvas.size[1]})")
+write_spec("office_dlc.json", {
+    "title": "WatchWatch P3 CAP · Office & DLC Menu Matrix",
+    "out": str(out / "matrix_office_dlc.png"),
+    "cols": 2,
+    "min_stddev": 8.0,
+    "items": [
+        {"label": "01 · DeepSeek ON (exact)",    "path": str(out / "01_office_deepseek_match.png")},
+        {"label": "02 · DLC OFF (pure base)",    "path": str(out / "02_office_none.png")},
+        {"label": "03 · DS+Mistral (unmatched)", "path": str(out / "03_office_unmatched_pool.png")},
+        {"label": "04 · DLC Toggle Menu",        "path": str(out / "04_dlc_menu.png")},
+    ],
+    "distinct": [
+        {"a": "01_office_deepseek_match.png", "b": "02_office_none.png",           "box": office_body, "min_diff": 0.8},
+        {"a": "01_office_deepseek_match.png", "b": "03_office_unmatched_pool.png", "box": office_body, "min_diff": 0.8},
+        {"a": "02_office_none.png",           "b": "03_office_unmatched_pool.png", "box": office_body, "min_diff": 0.8},
+    ],
+})
 
-make_grid([
-    ("01 · DeepSeek ON (exact)",      "01_office_deepseek_match.png"),
-    ("02 · DLC OFF (pure base)",      "02_office_none.png"),
-    ("03 · DS+Mistral (unmatched)",   "03_office_unmatched_pool.png"),
-    ("04 · DLC Toggle Menu",          "04_dlc_menu.png"),
-], "matrix_office_dlc.png", "WatchWatch P3 CAP · Office & DLC Menu Matrix")
+write_spec("coverflow.json", {
+    "title": "WatchWatch P3 CAP · Cover Flow Figurine Matrix",
+    "out": str(out / "matrix_coverflow.png"),
+    "cols": 2,
+    "min_stddev": 8.0,
+    "items": [
+        {"label": "05 · CF 01 DeepSeek (work)", "path": str(out / "05_cf_deepseek.png")},
+        {"label": "06 · CF 05 Gemini (work)",   "path": str(out / "06_cf_gemini.png")},
+        {"label": "07 · CF 12 Mistral (wait)",  "path": str(out / "07_cf_mistral_wait.png")},
+        {"label": "08 · CF 16 Doubao (idle)",   "path": str(out / "08_cf_doubao_idle.png")},
+    ],
+    "distinct": [
+        {"a": cf_shots[i], "b": cf_shots[j], "box": cf_body, "min_diff": 5.0}
+        for i in range(len(cf_shots))
+        for j in range(i + 1, len(cf_shots))
+    ],
+})
 
-make_grid([
-    ("05 · CF 01 DeepSeek (work)", "05_cf_deepseek.png"),
-    ("06 · CF 05 Gemini (work)",   "06_cf_gemini.png"),
-    ("07 · CF 12 Mistral (wait)",  "07_cf_mistral_wait.png"),
-    ("08 · CF 16 Doubao (idle)",   "08_cf_doubao_idle.png"),
-], "matrix_coverflow.png", "WatchWatch P3 CAP · Cover Flow Figurine Matrix")
-
-def make_pair(items, dst_name, title):
-    ims = [(lbl, check_nonblank(out / fn)) for lbl, fn in items]
-    tw = max(im.width for _, im in ims)
-    th = max(im.height for _, im in ims)
-    pad, hdr, cap_h = 16, 44, 28
-    canvas = Image.new("RGB", (tw * 2 + pad * 3, hdr + th + cap_h + pad * 2), (12, 10, 18))
-    dr = ImageDraw.Draw(canvas)
-    ft = load_font(20)
-    fl = load_font(15)
-    dr.text((pad, 12), title, font=ft, fill=(235, 232, 246))
-    for i, (lbl, im) in enumerate(ims):
-        x = pad + i * (tw + pad)
-        y = hdr + pad
-        canvas.paste(im, (x, y))
-        dr.text((x + 4, y + th + 6), lbl, font=fl, fill=(195, 192, 214))
-    dst = out / dst_name
-    canvas.save(dst)
-    print(f"MATRIX OK {dst} ({canvas.size[0]}x{canvas.size[1]})")
-
-make_pair([
-    ("04a · DLC Rules (Top)",         "04_dlc_menu.png"),
-    ("04b · DLC Toggles (Scrolled)",  "04b_dlc_menu_scrolled.png"),
-], "matrix_dlc_menu.png", "WatchWatch P3 CAP · DLC Rules & Toggles Pair")
+write_spec("dlc_menu.json", {
+    "title": "WatchWatch P3 CAP · DLC Rules & Toggles Pair",
+    "out": str(out / "matrix_dlc_menu.png"),
+    "cols": 2,
+    "min_stddev": 8.0,
+    "items": [
+        {"label": "04a · DLC Rules (Top)",        "path": str(out / "04_dlc_menu.png")},
+        {"label": "04b · DLC Toggles (Scrolled)", "path": str(out / "04b_dlc_menu_scrolled.png")},
+    ],
+    "distinct": [
+        {"a": "04_dlc_menu.png", "b": "04b_dlc_menu_scrolled.png", "box": menu_body, "min_diff": 2.0},
+    ],
+})
 PY
+
+python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/office_dlc.json"
+python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/coverflow.json"
+python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/dlc_menu.json"
 
 echo "WATCHWATCH_CAP=PASS out=$OUT_DIR"
