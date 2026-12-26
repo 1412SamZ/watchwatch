@@ -10,13 +10,15 @@
 | 变更合并窗口 `coalesce` | 实时 | `5s`（可配置） | 合并中间态，降低发包与 Watch 唤醒 |
 | 服务端心跳 `HEARTBEAT` | `15s` | `60s` | 静默时极稀疏保活，不唤醒 Watch |
 | 客户端静默宽容 `SILENCE_LIMIT` | `20s` | `300s` | 5 分钟无数据仍不触发主动断开/重连 |
+| 应用层保活 `ping`/`pong` | — | `15s` / `6s` | 探测半开连接；单行上限 `64 KB` |
+| Happy Eyeballs 错峰 | — | `+150ms` | 候选地址并发竞速，连接 `4s` / 握手 `8s` 超时 |
 | iPhone → Watch 主通道 | — | `WCSession.updateApplicationContext` | 持久化覆盖更新，无“连接初始化”状态机 |
 
 ## 2. 零重初始化（Zero-Reinit）状态机规则
 
 1. **单一长寿命逻辑会话**：服务端生成持久化 `session_id`（重启不轻易变更，或仅在显式重置配对时变更）。每条快照带单调递增整数 `seq` 与毫秒时间戳 `now_ms`。
 2. **丢包与乱序宽容**：每帧都是幂等全量摘要快照（不含像素帧、不含完整 transcript、不含桌面工位坐标）。丢包自动由下一帧补全；客户端丢弃 `seq <= lastSeq` 或 `(session_id 相同且 now_ms < lastNowMs)` 的旧包，**绝不触发重连**。
-3. **底层断链静默续接（Resume）**：若 TCP/TLS socket 因系统挂起、Wi-Fi 切换等物理原因断开，iPhone 后台按指数退避（2s → 5s → 15s → 30s → 60s）静默重建 socket 并发送 `{"v":2,"type":"resume","session_id":"...","last_seq":N}`。
+3. **底层断链静默续接（Resume）**：若 TCP/TLS socket 因系统挂起、Wi-Fi 切换等物理原因断开，iPhone 后台按指数退避（1s → 2s → 4s → 8s → 15s，±20% 抖动）静默重建 socket 并发送 `{"v":2,"type":"resume","session_id":"...","last_seq":N}`。
    - 保留当前缓存快照与 UI；
    - **不清空 Watch 画面、不重走配对、不弹出“连接中/初始化”页**；
    - 仅在角标显示数据距今多久（如 `42s`、`3m`）。
