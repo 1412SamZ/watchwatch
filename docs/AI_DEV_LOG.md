@@ -112,6 +112,19 @@
 
 ## 11. 变更记录（倒序排列，最新置于顶部）
 
+### [2026-12-27] 独立压测模块落地 + 压测修复 Mac 服务端双帧竞态与空连 `seq` 膨胀（`RV` R2 `APPROVE`）
+- **变更摘要**：
+  - `Skill（独立仓）`: 与 Codex 共创并在 `../app-delivery-framework-skill` 提交 **`9385a10`**（未 `push`），新增 `packs/testing/jacobin-stress-test/`（`SKILL.md` / `agents/openai.yaml` / 零依赖 `triage_stress_report.py`）、`pipeline/cards/tester.md`（19 行）与 `tests/test_triage_stress_report.py`（8 项单测）；同步将 `tests/test_pipeline.py:35` 的 `role_cards` 断言由 `2` 更新为 `3`。核心 `SKILL.md` 保持 `28,784B / 35,000B` 零改动；框架 `check_skills.py` `G1=PASS`、`38/38` 单测 `OK`。
+  - `Added`: `scripts/stress-connectivity.py`（零依赖、隔离端口 + 临时自签 TLS + 14 项压力与故障注入用例 + 活并发屏障 FD/RSS 采样）。
+  - `Fixed`: `Sources/WatchWatchServer/main.swift` 修复两处 T1 实测复现缺陷及 1 处 `RV` R1 阻断项：
+    1. **Bug 1（双帧抢跑）**：增加 `queuedSendPerConn` 在 `conn.send` 入队前同步计数（并拦截超额 `hb`），消除 `--inject-disconnect-after 1` 下 `.ready` 推送与 `resume_rx` 竞态导致的双帧及 `POSIXErrorCode 89`；
+    2. **Bug 2（空连涨 `seq`）**：拆出 `pendingForceAdvanceClients`（仅在 `resume` 需快进、`seq==0`、定时心跳或视觉变化时推进 `seq`），数据未变的空连/探活重连仅向新客户端发当前快照而不涨 `seq`/不写 `server-seq.json`；
+    3. **`RV` R1 阻断项**：补上 `(forceInitial && visualChanged)`，防止合并窗口内状态 `X→Y` 时新客户端把 `Y` 标成旧 `seq`；并补 `coalesce_window_reconnect_seq_consistency` 回归测试。
+- **验证情况**：
+  - `artifact_verified`: `WATCHWATCH_G1=PASS`（`.test-artifacts/g1-b1b2-r2.log`，`30/30` Release 单测 `0.991s`、`HAPPY_EYEBALLS 160.8ms`、zero-reinit E2E、Gate 4、TLS Pin E2E）；`RV` R2 **`APPROVE` / `CODE_REVIEW=PASS`**（`.test-artifacts/rv-b1b2-r2.txt`，`0 Blocking / 0 Follow-up`）。
+  - `runtime_verified`: Mac 隔离 `T1` 由 **`12/13 FAIL`**（`unchanged_seq_delta=+64`、`fault_disconnect_after_1_cycles=9/10`）变为 **`14/14 PASS`**（`.test-artifacts/stress-t1-after-b1b2-r2.json`：`unchanged_seq_delta=+0`、`fault_disconnect_after_1_cycles=10/10`、`coalesce_window_reconnect_seq_consistency: A=(1,1) B=(2,2) A_upd=(2,2)`、`live_peak_fd=36 → final_fd=12`）。**未重启现网 `47822`（`PID 62345` 仍跑旧二进制）**；Watch 基线日志曾见一次无 `scene_inactive` 的重复 `stop_send` 与 6 波风暴 RSS `+592KB`（均留待 T2/T3 观察）。
+  - `user_verified`: `unverified`（T2 双端真机协同压测待跑；`watchwatch` 尚未 `commit/push`）。
+
 ### [2026-12-27] 方案 1 减法收口：移除心跳协商补丁定时器，手表直接按自选档位发 `sync`
 - **变更摘要**：
   - `Removed`: `WatchWatchApp/iOS/RelayService.swift` 删除 `pendingHbAckTask`、`pendingHbAckSummary` 与 `hbMismatch`（`200ms` 补丁定时器），消除为掩盖 Mac 抢跑帧而新增的等待状态；`snap_apply` 后立即完成 `refreshQueue`。

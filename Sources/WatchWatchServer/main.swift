@@ -137,6 +137,7 @@ final class WatchWatchServer: @unchecked Sendable {
     var connStartMono: [ObjectIdentifier: ContinuousClock.Instant] = [:]
     var recvBuffers: [ObjectIdentifier: Data] = [:]
     var sentPerConn: [ObjectIdentifier: Int] = [:]
+    var queuedSendPerConn: [ObjectIdentifier: Int] = [:]
     var clientHeartbeatSec: [ObjectIdentifier: Int] = [:]
     var lastFrameSentPerConn: [ObjectIdentifier: ContinuousClock.Instant] = [:]
     let clock = ContinuousClock()
@@ -152,6 +153,7 @@ final class WatchWatchServer: @unchecked Sendable {
     var isScanning: Bool = false
     var scanGeneration: UInt64 = 0
     var minScanGenPerClient: [ObjectIdentifier: UInt64] = [:]
+    var pendingForceAdvanceClients: Set<ObjectIdentifier> = []
     var forcePushAfterScan: Bool = false
     var pendingRescanAfterScan: Bool = false
     let localScanner: LocalAgentScanner
@@ -317,6 +319,7 @@ final class WatchWatchServer: @unchecked Sendable {
         guard connections[id] === conn else { return }
         let hadReady = connHadReady.remove(id) != nil
         let sent = sentPerConn.removeValue(forKey: id) ?? 0
+        queuedSendPerConn.removeValue(forKey: id)
         let hbText = clientHeartbeatSec.removeValue(forKey: id).map(String.init) ?? "off"
         let uptimeMs = connStartMono.removeValue(forKey: id).map { max(0, Int(elapsedSeconds(from: $0, to: clock.now) * 1000)) } ?? 0
         let scanHealth = currentScanHealth(now: clock.now)
@@ -327,6 +330,7 @@ final class WatchWatchServer: @unchecked Sendable {
         recvBuffers.removeValue(forKey: id)
         lastFrameSentPerConn.removeValue(forKey: id)
         minScanGenPerClient.removeValue(forKey: id)
+        pendingForceAdvanceClients.remove(id)
         print("CLIENT DISCONNECTED \(id) reason=\(closeReason) ready=\(hadReady) sent=\(sent) hb=\(hbText) scan_age=\(scanAgeText) uptime_ms=\(uptimeMs) (remaining=\(connections.count))")
         fflush(stdout)
         flightLog?.log("client_disc", hb: hbText == "off" ? nil : Int(hbText), scanOk: scanHealth.ok, reason: closeReason, extra: "sent=\(sent) up=\(uptimeMs)ms scan=\(scanAgeText)")
@@ -388,8 +392,9 @@ final class WatchWatchServer: @unchecked Sendable {
                     fflush(stdout)
                 }
                 if usesScannedSource {
-                    // Wait for a scan strictly newer than this resume request.
+                    // Wait for a scan strictly newer than this resume request and advance seq so client applies it.
                     minScanGenPerClient[id] = scanGeneration + 1
+                    pendingForceAdvanceClients.insert(id)
                     triggerBackgroundScan(pushImmediatelyToNewClient: true)
                 } else {
                     pushSnapshot(to: conn, id: id, envelope: buildEnvelope(advanceSeq: true))
@@ -469,6 +474,9 @@ final class WatchWatchServer: @unchecked Sendable {
     }
 
     private func sendHeartbeat(to conn: NWConnection, id: ObjectIdentifier, effectiveHbSec: Int) {
+        if cfg.injectDisconnectAfter > 0 && (queuedSendPerConn[id] ?? 0) >= cfg.injectDisconnectAfter {
+            return
+        }
         let now = clock.now
         let health = currentScanHealth(now: now)
         let msg = HeartbeatMessage(
@@ -536,13 +544,22 @@ final class WatchWatchServer: @unchecked Sendable {
                 if !self.readyConnections.isEmpty {
                     // Publish completed scans ONLY to clients eligible for `completedGen` (prevents both starvation and stale initial frames).
                     let eligible = self.readyConnections.filter { (self.minScanGenPerClient[$0] ?? 0) <= completedGen }
+                    let newEligible = eligible.filter { self.minScanGenPerClient[$0] != nil }
+                    let forceAdvanceEligible = eligible.contains { self.pendingForceAdvanceClients.contains($0) }
                     let pendingNewClients = self.readyConnections.filter { (self.minScanGenPerClient[$0] ?? 0) > completedGen }
                     if !eligible.isEmpty {
-                        self.maybeBroadcast(agents: scanned, forceInitial: forcePush || wasEmpty, targets: eligible)
+                        self.maybeBroadcast(
+                            agents: scanned,
+                            forceInitial: forcePush || wasEmpty,
+                            forceAdvanceSeq: forceAdvanceEligible,
+                            targets: eligible,
+                            initialTargets: newEligible
+                        )
                         for id in eligible {
                             if let reqGen = self.minScanGenPerClient[id], reqGen <= completedGen {
                                 self.minScanGenPerClient.removeValue(forKey: id)
                             }
+                            self.pendingForceAdvanceClients.remove(id)
                         }
                     }
                     if !pendingNewClients.isEmpty {
@@ -556,7 +573,13 @@ final class WatchWatchServer: @unchecked Sendable {
         }
     }
 
-    private func maybeBroadcast(agents: [AgentSnapshot], forceInitial: Bool, targets: Set<ObjectIdentifier>? = nil) {
+    private func maybeBroadcast(
+        agents: [AgentSnapshot],
+        forceInitial: Bool,
+        forceAdvanceSeq: Bool = false,
+        targets: Set<ObjectIdentifier>? = nil,
+        initialTargets: Set<ObjectIdentifier>? = nil
+    ) {
         let now = Date()
         let elapsed = now.timeIntervalSince(startTime)
 
@@ -566,17 +589,31 @@ final class WatchWatchServer: @unchecked Sendable {
         }
 
         let visualKey = agents.map { "\($0.id):\($0.label ?? ""):\($0.activity.state.rawValue):\($0.activity.tool?.kind.rawValue ?? "-")" }.joined(separator: ",")
+        let visualChanged = (visualKey != lastVisualKey)
         let sinceLast = now.timeIntervalSince(lastPushTime)
 
-        let dirtyReady = (visualKey != lastVisualKey) && (sinceLast >= cfg.coalesceSeconds)
+        let dirtyReady = visualChanged && (sinceLast >= cfg.coalesceSeconds)
         let heartbeatDue = sinceLast >= cfg.heartbeatSeconds
+        let mustAdvance = (seq == 0) || forceAdvanceSeq || dirtyReady || heartbeatDue || (forceInitial && visualChanged)
 
-        guard forceInitial || dirtyReady || heartbeatDue else { return }
-        lastVisualKey = visualKey
-        lastPushTime = now
+        guard mustAdvance || forceInitial else { return }
 
-        let envelope = makeEnvelope(agents: agents, advanceSeq: true)
-        emittedTotal += 1
+        let sendTargets: Set<ObjectIdentifier>
+        if mustAdvance {
+            lastVisualKey = visualKey
+            lastPushTime = now
+            sendTargets = targets ?? readyConnections
+        } else {
+            // Unchanged reconnect (e.g. ping-only probe): send current snapshot ONLY to newly-ready client(s)
+            // without advancing global seq, resetting coalesce timers, or writing server-seq.json.
+            sendTargets = initialTargets ?? (targets ?? readyConnections)
+            guard !sendTargets.isEmpty else { return }
+        }
+
+        let envelope = makeEnvelope(agents: agents, advanceSeq: mustAdvance)
+        if mustAdvance {
+            emittedTotal += 1
+        }
 
         // Fault injection: packet drop
         if cfg.injectDropRate > 0 && Double.random(in: 0..<1) < cfg.injectDropRate && envelope.seq > 1 {
@@ -585,13 +622,13 @@ final class WatchWatchServer: @unchecked Sendable {
             return
         }
 
-        for id in (targets ?? readyConnections) {
+        for id in sendTargets {
             if let conn = connections[id] {
                 pushSnapshot(to: conn, id: id, envelope: envelope)
             }
         }
 
-        if cfg.maxSnapshots > 0 && emittedTotal >= cfg.maxSnapshots {
+        if mustAdvance && cfg.maxSnapshots > 0 && emittedTotal >= cfg.maxSnapshots {
             print("Reached maxSnapshots=\(cfg.maxSnapshots), exiting cleanly.")
             fflush(stdout)
             exit(0)
@@ -599,6 +636,11 @@ final class WatchWatchServer: @unchecked Sendable {
     }
 
     private func pushSnapshot(to conn: NWConnection, id: ObjectIdentifier, envelope: SnapshotEnvelope) {
+        if cfg.injectDisconnectAfter > 0 {
+            let queued = queuedSendPerConn[id] ?? 0
+            guard queued < cfg.injectDisconnectAfter else { return }
+            queuedSendPerConn[id] = queued + 1
+        }
         let now = clock.now
         let health = currentScanHealth(now: now)
         let perClientEnvelope = SnapshotEnvelope(
