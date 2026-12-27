@@ -112,6 +112,15 @@
 
 ## 11. 变更记录（倒序排列，最新置于顶部）
 
+### [2026-12-27] 修复 Watch `B3` 重复 `stop_send` + `didSet` 相等守卫；框架补 `RV` 重审与 `--diff-file`
+- **变更摘要**：
+  - `Fixed`: `WatchWatchApp/Watch/WatchSessionReceiver.swift` 给 `isSceneActive`（`B3`：`.inactive → .background` 重复赋值 `false` 多发 `stop_send`）及 8 个设置属性 `didSet` 补 `guard oldValue != ... else { return }`（不堆死板正则脚本）。
+  - `Skill（独立仓）`: `../app-delivery-framework-skill` 提交 **`31c1a90`**（未 `push`），补 `static_reviewable` 强制 `RV` 重审规则（`SKILL.md` §5、`defect-and-coordination.md`、`reviewer.md` #6、`triage_stress_report.py` `REQUIRED_AFTER_FIX` 盖章）与 `check-review-scope.sh --diff-file`（macOS BSD 兼容 `awk`）。
+- **验证情况**：
+  - `artifact_verified`: `WATCHWATCH_G1=PASS`（含 Xcode iOS+Watch 模拟器构建，`.test-artifacts/g1-b3-xcode.log`）；`REVIEW_SCOPE files=1 bytes=4223 -> SCOPE_CHECK=PASS`；Codex `RV` **`APPROVE` / `CODE_REVIEW=PASS`**（`.test-artifacts/rv-b3-r1.txt`，`0 Blocking / 1 Low Follow-up`）。框架 `check_skills.py` `G1=PASS`、`39/39 OK`。
+  - `runtime_verified`: Mac 隔离 `T1` `14/14 PASS` + 现网 `47822`（`PID 89819`）`seq=1290→1290` + 真机 `freeze` 标橙/回绿与 `3s` `tick_idem` 与 `27ms` 开闭竞态均通过；**`B3` 修复尚未重装进 Watch S11 真机验证**。
+  - `user_verified`: `unverified`（剩余 `18s` 租约轮换 / Wi-Fi 物理切换 / 切档待日用自然覆盖）。
+
 ### [2026-12-27] 独立压测模块落地 + 压测修复 Mac 服务端双帧竞态与空连 `seq` 膨胀（`RV` R2 `APPROVE`）
 - **变更摘要**：
   - `Skill（独立仓）`: 与 Codex 共创并在 `../app-delivery-framework-skill` 提交 **`9385a10`**（未 `push`），新增 `packs/testing/jacobin-stress-test/`（`SKILL.md` / `agents/openai.yaml` / 零依赖 `triage_stress_report.py`）、`pipeline/cards/tester.md`（19 行）与 `tests/test_triage_stress_report.py`（8 项单测）；同步将 `tests/test_pipeline.py:35` 的 `role_cards` 断言由 `2` 更新为 `3`。核心 `SKILL.md` 保持 `28,784B / 35,000B` 零改动；框架 `check_skills.py` `G1=PASS`、`38/38` 单测 `OK`。

@@ -17,6 +17,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     @Published var availableDLCs: [ChibiCharacterData] = []
     @Published var enabledDLCIds: Set<String> {
         didSet {
+            guard oldValue != enabledDLCIds else { return }
             UserDefaults.standard.set(Array(enabledDLCIds).sorted(), forKey: enabledDLCIdsKey)
             renderer?.enabledDLCIds = enabledDLCIds
             loungeThumbCache.removeAll()
@@ -25,6 +26,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     }
     @Published var allowDLCForUnmatched: Bool {
         didSet {
+            guard oldValue != allowDLCForUnmatched else { return }
             UserDefaults.standard.set(allowDLCForUnmatched, forKey: allowDLCUnmatchedKey)
             renderer?.allowDLCForUnmatched = allowDLCForUnmatched
             loungeThumbCache.removeAll()
@@ -33,35 +35,41 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     }
     @Published var officeMode: OfficeWorkMode {
         didSet {
+            guard oldValue != officeMode else { return }
             UserDefaults.standard.set(officeMode.rawValue, forKey: officeModeKey)
             recomputeLifecycleAndRedraw()
         }
     }
     @Published var idleToLoungeMinutes: Int {
         didSet {
+            guard oldValue != idleToLoungeMinutes else { return }
             UserDefaults.standard.set(idleToLoungeMinutes, forKey: idleMinutesKey)
             recomputeLifecycleAndRedraw()
         }
     }
     @Published var loungeExpireHours: Int {
         didSet {
+            guard oldValue != loungeExpireHours else { return }
             UserDefaults.standard.set(loungeExpireHours, forKey: loungeExpireHoursKey)
             recomputeLifecycleAndRedraw()
         }
     }
     @Published var treatRequiresActionAsUpdated: Bool {
         didSet {
+            guard oldValue != treatRequiresActionAsUpdated else { return }
             UserDefaults.standard.set(treatRequiresActionAsUpdated, forKey: pinRequiresActionKey)
             recomputeLifecycleAndRedraw()
         }
     }
     @Published var isShowcaseEnabled: Bool {
         didSet {
+            guard oldValue != isShowcaseEnabled else { return }
             UserDefaults.standard.set(isShowcaseEnabled, forKey: showcaseEnabledKey)
         }
     }
     @Published var powerMode: RenderPowerMode = .v1Optimized {
         didSet {
+            guard oldValue != powerMode else { return }
             renderer?.resetMetrics()
             renderer?.invalidateCache()
             restartTickerIfNeeded()
@@ -69,7 +77,10 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         }
     }
     @Published var currentPage: Int = 0 {
-        didSet { redrawNow() }
+        didSet {
+            guard oldValue != currentPage else { return }
+            redrawNow()
+        }
     }
     @Published var metrics: RenderMetrics = RenderMetrics()
     @Published var acceptedCount: Int = 0
@@ -92,15 +103,14 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     @Published private(set) var hudAgeText: String = ""
     @Published var isSceneActive: Bool = true {
         didSet {
-            if !isDebugFixture && oldValue != isSceneActive {
+            guard oldValue != isSceneActive else { return }
+            if !isDebugFixture {
                 flightLog.log(isSceneActive ? "scene_active" : "scene_inactive", sid: watchSessionId, req: leaseState.trackedReqId)
             }
             if isSceneActive {
                 recomputeLifecycleAndRedraw()
-                if !oldValue {
-                    reachabilityRetryUsed = false
-                    requestRefreshFromPhone(force: false)
-                }
+                reachabilityRetryUsed = false
+                requestRefreshFromPhone(force: false)
                 startForegroundHUDTimerIfNeeded()
             } else {
                 stopForegroundStreamAndNotifyPhone()
