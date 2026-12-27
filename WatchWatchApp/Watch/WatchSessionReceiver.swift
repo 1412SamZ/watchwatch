@@ -75,11 +75,35 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     @Published var acceptedCount: Int = 0
     @Published var ignoredDuplicateCount: Int = 0
     @Published var visualChangeCount: Int = 0
+    @Published var isRefreshingFromPhone: Bool = false
+    @Published var syncStatusText: String = ""
+    @Published var syncMode: WatchSyncMode {
+        didSet {
+            UserDefaults.standard.set(syncMode.rawValue, forKey: syncModeKey)
+            guard oldValue != syncMode, !isDebugFixture, isSceneActive else { return }
+            flightLog.log("mode_set", sid: watchSessionId, hb: syncMode.heartbeatSeconds, reason: "\(oldValue.rawValue)->\(syncMode.rawValue)")
+            // Retire old lease immediately so switching to Eco (even while unreachable or mid-flight)
+            // cannot let a stale reply or tick resume the previous mode's periodic sync.
+            retireCurrentLease()
+            requestRefreshFromPhone(force: true)
+        }
+    }
+    @Published private(set) var hudState: WatchConnectionHUDState = .offline
+    @Published private(set) var hudAgeText: String = ""
     @Published var isSceneActive: Bool = true {
         didSet {
+            if !isDebugFixture && oldValue != isSceneActive {
+                flightLog.log(isSceneActive ? "scene_active" : "scene_inactive", sid: watchSessionId, req: leaseState.trackedReqId)
+            }
             if isSceneActive {
                 recomputeLifecycleAndRedraw()
+                if !oldValue {
+                    reachabilityRetryUsed = false
+                    requestRefreshFromPhone(force: false)
+                }
+                startForegroundHUDTimerIfNeeded()
             } else {
+                stopForegroundStreamAndNotifyPhone()
                 lifecycleTimer?.invalidate()
                 lifecycleTimer = nil
                 restartTickerIfNeeded()
@@ -87,6 +111,29 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         }
     }
 
+    let hasDebugHudOverride: Bool
+    private let isDebugFixture: Bool
+    private let clock = ContinuousClock()
+    private var lastRefreshRequestAt: ContinuousClock.Instant?
+    private var refreshRequestGeneration: UInt64 = 0
+    private let watchSessionId = UUID().uuidString
+    private let flightLog = FlightLog.appContainer(end: "watch")
+    private var nextReqId: UInt64 = 0
+    private var leaseState: WatchLeaseState = .idle
+    private var lastLivenessAt: ContinuousClock.Instant?
+    private var lastSyncSentAt: ContinuousClock.Instant?
+    private var lastScanHealthy: Bool?
+    private var lastRelayEpoch: String?
+    private var lastAcceptedUpstreamGen: UInt64 = 0
+    private var retryState = WatchRetryState()
+    private var retryTask: Task<Void, Never>?
+    private var refreshWatchdogTask: Task<Void, Never>?
+    private var pendingModeRefresh: Bool = false
+    private var pendingRefreshWhenReachable: Bool = false
+    private var reachabilityRetryUsed: Bool = false
+    private var reachabilityWaitTask: Task<Void, Never>?
+    private var hudTickTimer: Timer?
+    private let reachabilityWaitTimeoutSeconds: TimeInterval = 8.0
     private var displayState = WatchDisplayState()
     private var renderer: PixelOfficeRenderer?
     private var lifecycleRecords: [String: AgentLifecycleEntry] = [:]
@@ -106,6 +153,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     private let pinRequiresActionKey = "watchwatch.watch.pin_requires_action"
     private let lifecycleRecordsKey = "watchwatch.watch.lifecycle_records"
     private let showcaseEnabledKey = "watchwatch.watch.showcase_enabled"
+    private let syncModeKey = "watchwatch.watch.sync_mode"
 
     override init() {
         var initial: WatchSummary
@@ -147,6 +195,9 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         }
 
         var debugFixture = false
+        var debugHudOverride = false
+        var initialHudState: WatchConnectionHUDState = .offline
+        var initialHudAgeText = ""
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-wwLoungeDemo") {
@@ -157,6 +208,15 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
             initial = Self.debugMixedDLCDemoSnapshot()
             initialRecords = [:]
             debugFixture = true
+        }
+        if let idx = args.firstIndex(of: "-wwHudState"), idx + 1 < args.count,
+           let parsedHud = WatchConnectionHUDState(rawValue: args[idx + 1].lowercased()) {
+            initialHudState = parsedHud
+            debugHudOverride = true
+            debugFixture = true
+        }
+        if let idx = args.firstIndex(of: "-wwHudAge"), idx + 1 < args.count {
+            initialHudAgeText = args[idx + 1]
         }
         if let idx = args.firstIndex(of: "-wwOfficeMode"), idx + 1 < args.count,
            let parsed = OfficeWorkMode(rawValue: args[idx + 1]) {
@@ -184,6 +244,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         }
         #endif
         let initialShowcaseEnabled = (UserDefaults.standard.object(forKey: showcaseEnabledKey) as? Bool) ?? true
+        let initialSyncMode = UserDefaults.standard.string(forKey: syncModeKey).flatMap(WatchSyncMode.init(rawValue:)) ?? .balanced
         self.summary = initial
         self.activeOfficeSummary = initial
         self.showcaseCharacters = showcase
@@ -196,6 +257,11 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         self.treatRequiresActionAsUpdated = initialPinReq
         self.lifecycleRecords = initialRecords
         self.isShowcaseEnabled = initialShowcaseEnabled
+        self.syncMode = initialSyncMode
+        self.isDebugFixture = debugFixture
+        self.hasDebugHudOverride = debugHudOverride
+        self.hudState = initialHudState
+        self.hudAgeText = initialHudAgeText
         super.init()
 
         displayState.receive(initial)
@@ -207,7 +273,12 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         }
         syncCounters()
         if !debugFixture {
+            flightLog.log("app_launch", sid: watchSessionId, hb: initialSyncMode.heartbeatSeconds, reason: initialSyncMode.rawValue)
             activateWatchConnectivity()
+            if isSceneActive {
+                startForegroundHUDTimerIfNeeded()
+                refreshHUDState()
+            }
         }
         recomputeLifecycleAndRedraw()
     }
@@ -381,7 +452,18 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
 
     var ageText: String {
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-        return WatchDisplayState.formatAge(fromMs: summary.nowMs, nowMs: nowMs)
+        return snapshotAgeText(nowMs: nowMs)
+    }
+
+    func snapshotAgeText(nowMs: Int64) -> String {
+        WatchDisplayState.formatAge(fromMs: summary.nowMs, nowMs: nowMs)
+    }
+
+    func lastAgentActivityText(nowMs: Int64) -> String {
+        guard let latestMs = summary.agents.map(\.stateSinceMs).max() else {
+            return "--"
+        }
+        return WatchDisplayState.formatAge(fromMs: latestMs, nowMs: nowMs)
     }
 
     func agent(at point: CGPoint) -> AgentSnapshot? {
@@ -435,11 +517,516 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         session.activate()
     }
 
-    private func applyIncomingSummary(_ incoming: WatchSummary) {
+    /// Opens (or renews) a streaming session on the iPhone companion app while Watch is active.
+    /// Watch remains zero-network and zero-secret; force-killed iPhone apps cannot be woken by iOS.
+    func requestRefreshFromPhone(force: Bool = false) {
+        guard !isDebugFixture, WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated else { return }
+
+        let now = clock.now
+        if isRefreshingFromPhone {
+            // Strict single-flight: never bypass an in-flight attempt; queue one mode switch to run after completion.
+            if force {
+                pendingModeRefresh = true
+            }
+            return
+        }
+        if !force, let last = lastRefreshRequestAt, elapsedSeconds(from: last, to: now) < 3.0 {
+            return
+        }
+        if !session.isReachable {
+            armReachabilityWait()
+            refreshHUDState()
+            return
+        }
+        retryTask?.cancel()
+        retryTask = nil
+        sendSyncRequest(session: session, now: now, allowAutoWait: !force, trigger: force ? "manual" : "auto", reuseActiveReqId: false)
+    }
+
+    private func sendSyncRequest(
+        session: WCSession,
+        now: ContinuousClock.Instant,
+        allowAutoWait: Bool,
+        trigger: String,
+        reuseActiveReqId: Bool
+    ) {
+        cancelReachabilityWait()
+        refreshWatchdogTask?.cancel()
+        refreshWatchdogTask = nil
+        pendingRefreshWhenReachable = false
+        pendingModeRefresh = false
+        lastRefreshRequestAt = now
+        lastSyncSentAt = now
+        refreshRequestGeneration &+= 1
+        let gen = refreshRequestGeneration
+        let reqId: UInt64
+        if reuseActiveReqId, let activeId = leaseState.activeReqId {
+            reqId = activeId
+        } else {
+            // New stream / mode switch / post-expiry rotation: bump reqId and clear old scan health.
+            lastScanHealthy = nil
+            nextReqId &+= 1
+            reqId = nextReqId
+            leaseState = .waiting(reqId: reqId)
+        }
+        isRefreshingFromPhone = true
+        if !reuseActiveReqId {
+            syncStatusText = "同步中…"
+        }
+        flightLog.log("sync_tx", sid: watchSessionId, req: reqId, hb: syncMode.heartbeatSeconds, extra: reuseActiveReqId ? "\(trigger)_idem" : trigger)
+        refreshHUDState()
+
+        refreshWatchdogTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(WatchStreamPolicy.watchRefreshWatchdogSeconds))
+            guard !Task.isCancelled, let self else { return }
+            guard self.refreshRequestGeneration == gen, self.isRefreshingFromPhone else { return }
+            self.refreshWatchdogTask = nil
+            self.refreshRequestGeneration &+= 1
+            self.isRefreshingFromPhone = false
+            self.cancelReachabilityWait()
+            self.pendingRefreshWhenReachable = false
+            self.retireCurrentLease()
+            self.flightLog.log("watchdog", sid: self.watchSessionId, req: reqId, reason: "10s_no_cb")
+            #if DEBUG
+            print("[WW-Watch] watchdog_timeout session=\(self.watchSessionId.prefix(8)) req=\(reqId)")
+            #endif
+            self.syncStatusText = "同步无响应"
+            self.scheduleRetryAfterCompletion()
+            self.refreshHUDState()
+            if self.pendingModeRefresh && self.isSceneActive {
+                self.pendingModeRefresh = false
+                self.requestRefreshFromPhone(force: true)
+            }
+        }
+
+        var request: [String: Any] = [
+            WatchRefreshProtocol.actionKey: WatchRefreshProtocol.syncAction,
+            WatchRefreshProtocol.watchSessionIdKey: watchSessionId,
+            WatchRefreshProtocol.reqIdKey: reqId,
+        ]
+        if let hb = syncMode.heartbeatSeconds {
+            request[WatchRefreshProtocol.heartbeatSecKey] = hb
+        }
+        Self.sendSyncMessage(
+            session: session,
+            request: request,
+            generation: gen,
+            watchSessionId: watchSessionId,
+            reqId: reqId,
+            sentAt: now,
+            reusedActiveReqId: reuseActiveReqId,
+            allowAutoWait: allowAutoWait,
+            receiver: self
+        )
+    }
+
+    private func armReachabilityWait(updateStatus: Bool = true) {
+        pendingRefreshWhenReachable = true
+        if updateStatus {
+            syncStatusText = "等待手机连线…"
+        }
+        reachabilityWaitTask?.cancel()
+        let timeoutSec = reachabilityWaitTimeoutSeconds
+        reachabilityWaitTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(timeoutSec))
+            guard !Task.isCancelled, let self, self.pendingRefreshWhenReachable else { return }
+            self.pendingRefreshWhenReachable = false
+            if updateStatus {
+                self.syncStatusText = "手机未达（离线/强退）"
+            }
+            self.scheduleRetryAfterCompletion()
+            self.refreshHUDState()
+        }
+    }
+
+    private func cancelReachabilityWait() {
+        reachabilityWaitTask?.cancel()
+        reachabilityWaitTask = nil
+    }
+
+    private func scheduleRetryAfterCompletion() {
+        guard !isDebugFixture, isSceneActive else { return }
+        let delay = retryState.nextDelayAfterFailure()
+        retryTask?.cancel()
+        let expectedGen = refreshRequestGeneration
+        retryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self, self.isSceneActive, !self.isRefreshingFromPhone, self.refreshRequestGeneration == expectedGen else { return }
+            self.retryTask = nil
+            self.dispatchSyncMessageBypassingThrottle()
+        }
+    }
+
+    private func startForegroundHUDTimerIfNeeded() {
+        hudTickTimer?.invalidate()
+        hudTickTimer = nil
+        guard !isDebugFixture, isSceneActive else { return }
+        hudTickTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.isSceneActive else { return }
+                self.handleForegroundHUDTick()
+            }
+        }
+    }
+
+    private func handleForegroundHUDTick() {
+        let now = clock.now
+        let elapsedSinceSync = lastSyncSentAt.map { elapsedSeconds(from: $0, to: now) }
+        if syncMode != .eco,
+           !pendingModeRefresh,
+           !pendingRefreshWhenReachable,
+           WatchStreamPolicy.isSyncDue(
+            isSceneActive: isSceneActive,
+            hasActiveLease: leaseState.activeReqId != nil,
+            isWaiting: isRefreshingFromPhone,
+            cadenceSec: syncMode.heartbeatSeconds,
+            elapsedSinceLastSyncSec: elapsedSinceSync
+        ), WCSession.isSupported(), WCSession.default.activationState == .activated {
+            if WCSession.default.isReachable {
+                sendSyncRequest(session: WCSession.default, now: now, allowAutoWait: false, trigger: "tick", reuseActiveReqId: true)
+                return
+            }
+        }
+        refreshHUDState()
+    }
+
+    private func applyScanHealth(_ scanHealthy: Bool?, upstreamGen: UInt64?, allowRecoveryWithoutGen: Bool) {
+        guard let scanHealthy else { return }
+        if let gen = upstreamGen {
+            if gen < lastAcceptedUpstreamGen {
+                // Older upstream generation may only downgrade, never overwrite a newer scan failure.
+                if scanHealthy == false {
+                    lastScanHealthy = false
+                }
+                return
+            }
+            lastAcceptedUpstreamGen = gen
+            lastScanHealthy = scanHealthy
+            return
+        }
+        if scanHealthy == false || allowRecoveryWithoutGen {
+            lastScanHealthy = scanHealthy
+        }
+    }
+
+    private func refreshHUDState() {
+        guard !hasDebugHudOverride else { return }
+        let now = clock.now
+        let hasFreshLease = (leaseState.activeReqId != nil)
+        let elapsedLiveness = lastLivenessAt.map { elapsedSeconds(from: $0, to: now) }
+        let isSlowOffline = retryState.inSlowMode || (!hasFreshLease && !isRefreshingFromPhone && !pendingRefreshWhenReachable && retryTask == nil && !summary.isDemo)
+        let isSyncingFast = !hasFreshLease && !isSlowOffline && (isRefreshingFromPhone || pendingRefreshWhenReachable || (!retryState.inSlowMode && retryTask != nil))
+
+        let nextState = WatchStreamPolicy.evaluateHUDState(
+            hasFreshLease: hasFreshLease,
+            isSyncingFast: isSyncingFast,
+            isSlowOffline: isSlowOffline,
+            effectiveHeartbeatSec: syncMode.heartbeatSeconds,
+            elapsedSinceLivenessSec: elapsedLiveness,
+            scanHealthy: lastScanHealthy
+        )
+        let nextAge: String
+        switch nextState {
+        case .stale, .offline:
+            nextAge = ageText
+        case .live, .syncing:
+            nextAge = ""
+        }
+        if hudState != nextState {
+            let prev = hudState
+            hudState = nextState
+            if !isDebugFixture {
+                flightLog.log("hud_change", sid: watchSessionId, req: leaseState.trackedReqId, scanOk: lastScanHealthy, reason: "\(prev.rawValue)->\(nextState.rawValue)", extra: nextAge.isEmpty ? nil : "age=\(nextAge)")
+            }
+        }
+        if hudAgeText != nextAge {
+            hudAgeText = nextAge
+        }
+    }
+
+    private func elapsedSeconds(from start: ContinuousClock.Instant, to end: ContinuousClock.Instant) -> TimeInterval {
+        let d = start.duration(to: end)
+        return Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
+    }
+
+    private func applyLiveSyncReply(
+        reqId: UInt64,
+        sentAt: ContinuousClock.Instant,
+        reusedActiveReqId: Bool,
+        scanHealthy: Bool?,
+        upstreamAgeSec: Int?,
+        upstreamGen: UInt64?,
+        relayEpoch: String?,
+        resetRetry: Bool
+    ) {
+        if let relayEpoch, !relayEpoch.isEmpty {
+            if lastRelayEpoch != relayEpoch {
+                lastRelayEpoch = relayEpoch
+                lastAcceptedUpstreamGen = 0
+            }
+        } else if !reusedActiveReqId {
+            lastAcceptedUpstreamGen = 0
+        }
+
+        if resetRetry {
+            retryState.resetOnFreshSnapshot()
+            retryTask?.cancel()
+            retryTask = nil
+        }
+
+        leaseState = .active(reqId: reqId)
+        applyScanHealth(scanHealthy, upstreamGen: upstreamGen, allowRecoveryWithoutGen: !reusedActiveReqId)
+
+        // Anchor conservatively to `sentAt` (not reply arrival) so delayed WC replies cannot create false-green windows.
+        if let upstreamAgeSec {
+            let realLiveness = sentAt.advanced(by: .seconds(-Double(max(0, upstreamAgeSec))))
+            if let cur = lastLivenessAt, reusedActiveReqId {
+                if realLiveness > cur {
+                    lastLivenessAt = realLiveness
+                }
+            } else {
+                lastLivenessAt = realLiveness
+            }
+        } else if !reusedActiveReqId {
+            lastLivenessAt = sentAt
+        }
+        syncStatusText = (lastScanHealthy == false) ? "电脑扫描异常" : "已同步"
+        refreshHUDState()
+    }
+
+    private func retireCurrentLease() {
+        lastScanHealthy = nil
+        lastSyncSentAt = nil
+        lastLivenessAt = nil
+        leaseState = .idle
+    }
+
+    private func stopForegroundStreamAndNotifyPhone() {
+        let stoppedReqId = leaseState.trackedReqId ?? (nextReqId > 0 ? nextReqId : nil)
+        if let stoppedReqId, !isDebugFixture {
+            flightLog.log("stop_send", sid: watchSessionId, req: stoppedReqId, reason: "wrist_down")
+        }
+        #if DEBUG
+        if let stoppedReqId {
+            print("[WW-Watch] stop session=\(watchSessionId.prefix(8)) req=\(stoppedReqId) stopSrc=wrist_down")
+        }
+        #endif
+        refreshWatchdogTask?.cancel()
+        refreshWatchdogTask = nil
+        hudTickTimer?.invalidate()
+        hudTickTimer = nil
+        retryTask?.cancel()
+        retryTask = nil
+        pendingModeRefresh = false
+        retireCurrentLease()
+        cancelReachabilityWait()
+        pendingRefreshWhenReachable = false
+        refreshRequestGeneration &+= 1
+        isRefreshingFromPhone = false
+        lastRefreshRequestAt = nil
+        refreshHUDState()
+        guard !isDebugFixture, WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else { return }
+        Self.sendStopMessage(session: session, watchSessionId: watchSessionId, reqId: stoppedReqId)
+    }
+
+    nonisolated private static func sendStopMessage(session: WCSession, watchSessionId: String, reqId: UInt64?) {
+        var payload: [String: Any] = [
+            WatchRefreshProtocol.actionKey: WatchRefreshProtocol.stopAction,
+            WatchRefreshProtocol.watchSessionIdKey: watchSessionId,
+        ]
+        if let reqId {
+            payload[WatchRefreshProtocol.reqIdKey] = reqId
+        }
+        session.sendMessage(payload, replyHandler: { _ in }, errorHandler: { _ in })
+    }
+
+    nonisolated private static func sendSyncMessage(
+        session: WCSession,
+        request: [String: Any],
+        generation: UInt64,
+        watchSessionId: String,
+        reqId: UInt64,
+        sentAt: ContinuousClock.Instant,
+        reusedActiveReqId: Bool,
+        allowAutoWait: Bool,
+        receiver: WatchSessionReceiver
+    ) {
+        session.sendMessage(
+            request,
+            replyHandler: { [weak receiver] reply in
+                let incoming = WatchSummary.fromApplicationContextDictionary(reply)
+                let statusRaw = reply[WatchRefreshProtocol.statusKey] as? String
+                let replySessionId = reply[WatchRefreshProtocol.watchSessionIdKey] as? String
+                let replyReqId = (reply[WatchRefreshProtocol.reqIdKey] as? NSNumber)?.uint64Value
+                let effectiveHb = (reply[WatchRefreshProtocol.effectiveHbSecKey] as? NSNumber)?.intValue
+                let scanAge = (reply[WatchRefreshProtocol.lastScanAgeSecKey] as? NSNumber)?.intValue
+                let scanOk = reply[WatchRefreshProtocol.scanOkKey] as? Bool
+                let upstreamAgeSec = (reply[WatchRefreshProtocol.upstreamAgeSecKey] as? NSNumber)?.intValue
+                let upstreamGen = (reply[WatchRefreshProtocol.upstreamGenKey] as? NSNumber)?.uint64Value
+                let relayEpoch = reply[WatchRefreshProtocol.relayEpochKey] as? String
+                let scanHealthy = WatchStreamPolicy.isScanHealthy(scanOk: scanOk, lastScanAgeSec: scanAge)
+                Task { @MainActor [weak receiver] in
+                    guard let receiver, receiver.refreshRequestGeneration == generation else { return }
+                    receiver.refreshWatchdogTask?.cancel()
+                    receiver.refreshWatchdogTask = nil
+                    receiver.isRefreshingFromPhone = false
+                    receiver.cancelReachabilityWait()
+                    receiver.pendingRefreshWhenReachable = false
+
+                    if (replySessionId != nil && replySessionId != watchSessionId) || (replyReqId != nil && replyReqId != reqId) {
+                        receiver.retireCurrentLease()
+                        receiver.syncStatusText = "同步响应异常"
+                        receiver.scheduleRetryAfterCompletion()
+                        receiver.refreshHUDState()
+                        if receiver.pendingModeRefresh && receiver.isSceneActive {
+                            receiver.pendingModeRefresh = false
+                            receiver.requestRefreshFromPhone(force: true)
+                        }
+                        return
+                    }
+
+                    let expectedState: WatchLeaseState = reusedActiveReqId ? .active(reqId: reqId) : .waiting(reqId: reqId)
+                    let isEligible = (receiver.leaseState == expectedState)
+                    let status = statusRaw.flatMap(WatchRefreshStatus.init(rawValue:))
+                    var applied = false
+                    var ctxAlreadyHadSame = false
+                    if let incoming, isEligible, status == .live {
+                        applied = receiver.applyIncomingSummary(incoming)
+                        ctxAlreadyHadSame = (!reusedActiveReqId && incoming.sessionId == receiver.summary.sessionId && incoming.seq == receiver.summary.seq && !incoming.isDemo)
+                    }
+                    receiver.flightLog.log("sync_rx", sid: watchSessionId, req: reqId, seq: incoming?.seq, hb: effectiveHb, scanOk: scanHealthy, reason: status?.rawValue ?? "none", extra: "acc=\(applied ? 1 : 0) up=\(upstreamAgeSec.map(String.init) ?? "-") g=\(upstreamGen.map(String.init) ?? "-")")
+
+                    switch status {
+                    case .live:
+                        guard isEligible else {
+                            receiver.refreshHUDState()
+                            break
+                        }
+                        let staleCutoff = WatchStreamPolicy.staleThresholdSeconds(effectiveHeartbeatSec: receiver.syncMode.heartbeatSeconds)
+                        let rttSec = max(0, receiver.elapsedSeconds(from: sentAt, to: receiver.clock.now))
+                        let upstreamIsFresh = upstreamAgeSec.map { age in
+                            guard let staleCutoff else { return true }
+                            return (Double(max(0, age)) + rttSec) <= staleCutoff
+                        } ?? (!reusedActiveReqId)
+                        // Account for WC round-trip delay so scan age near the 10s boundary cannot appear falsely healthy.
+                        let effectiveScanHealthy: Bool? = {
+                            if scanHealthy == true, let scanAge,
+                               Double(max(0, scanAge)) + rttSec > Double(WatchStreamPolicy.maxScanAgeSeconds) {
+                                return false
+                            }
+                            return scanHealthy
+                        }()
+                        let shouldResetRetry = (applied || ctxAlreadyHadSame) && upstreamIsFresh
+                        receiver.applyLiveSyncReply(
+                            reqId: reqId,
+                            sentAt: sentAt,
+                            reusedActiveReqId: reusedActiveReqId,
+                            scanHealthy: effectiveScanHealthy,
+                            upstreamAgeSec: upstreamAgeSec,
+                            upstreamGen: upstreamGen,
+                            relayEpoch: relayEpoch,
+                            resetRetry: shouldResetRetry
+                        )
+                    case .stopped:
+                        // Smooth rotation after the 18s background lease ended during an active stream;
+                        // if a brand-new `req_id` also receives `.stopped`, back off via retry schedule instead of stalling or tight-looping.
+                        receiver.retireCurrentLease()
+                        if reusedActiveReqId && receiver.isSceneActive && !receiver.pendingModeRefresh {
+                            receiver.dispatchSyncMessageBypassingThrottle(trigger: "rotate")
+                            return
+                        }
+                        if receiver.isSceneActive && !receiver.pendingModeRefresh {
+                            receiver.syncStatusText = "租约已结束，重试中…"
+                            receiver.scheduleRetryAfterCompletion()
+                        }
+                        receiver.refreshHUDState()
+                    case .dropped, .offline:
+                        receiver.retireCurrentLease()
+                        receiver.syncStatusText = "电脑暂不可达"
+                        receiver.scheduleRetryAfterCompletion()
+                        receiver.refreshHUDState()
+                    case .timeout:
+                        receiver.retireCurrentLease()
+                        receiver.syncStatusText = "同步超时"
+                        receiver.scheduleRetryAfterCompletion()
+                        receiver.refreshHUDState()
+                    case .unpaired:
+                        receiver.retireCurrentLease()
+                        receiver.syncStatusText = "手机未配对"
+                        receiver.refreshHUDState()
+                    case .invalidConfig:
+                        receiver.retireCurrentLease()
+                        receiver.syncStatusText = "手机配置异常"
+                        receiver.refreshHUDState()
+                    case .ignored, .none:
+                        receiver.retireCurrentLease()
+                        receiver.syncStatusText = "保留缓存"
+                        receiver.refreshHUDState()
+                    }
+                    if receiver.pendingModeRefresh && receiver.isSceneActive {
+                        receiver.pendingModeRefresh = false
+                        receiver.requestRefreshFromPhone(force: true)
+                    }
+                }
+            },
+            errorHandler: { [weak receiver] error in
+                let code = (error as NSError).code
+                let isReachableNow = session.isReachable
+                Task { @MainActor [weak receiver] in
+                    guard let receiver, receiver.refreshRequestGeneration == generation else { return }
+                    receiver.refreshWatchdogTask?.cancel()
+                    receiver.refreshWatchdogTask = nil
+                    receiver.isRefreshingFromPhone = false
+                    receiver.retireCurrentLease()
+                    receiver.flightLog.log("send_err", sid: watchSessionId, req: reqId, reason: "e\(code)")
+                    #if DEBUG
+                    print("[WW-Watch] send_err session=\(watchSessionId.prefix(8)) req=\(reqId) code=e\(code)")
+                    #endif
+                    // Retry at most once per wrist-raise on WCErrorCodeNotReachable (7007).
+                    if code == WCError.Code.notReachable.rawValue && receiver.isSceneActive && allowAutoWait && !receiver.reachabilityRetryUsed {
+                        receiver.reachabilityRetryUsed = true
+                        receiver.armReachabilityWait(updateStatus: true)
+                        receiver.refreshHUDState()
+                        if isReachableNow || (WCSession.isSupported() && WCSession.default.isReachable) {
+                            Task { @MainActor [weak receiver] in
+                                try? await Task.sleep(for: .milliseconds(800))
+                                guard let receiver, receiver.isSceneActive, receiver.pendingRefreshWhenReachable, receiver.refreshRequestGeneration == generation else { return }
+                                receiver.dispatchSyncMessageBypassingThrottle()
+                            }
+                        }
+                        return
+                    }
+                    receiver.pendingRefreshWhenReachable = false
+                    receiver.syncStatusText = "手机未达 (e\(code))"
+                    receiver.scheduleRetryAfterCompletion()
+                    receiver.refreshHUDState()
+                }
+            }
+        )
+    }
+
+    private func dispatchSyncMessageBypassingThrottle(trigger: String = "retry") {
+        guard !isDebugFixture, WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated else { return }
+        if !session.isReachable {
+            scheduleRetryAfterCompletion()
+            refreshHUDState()
+            return
+        }
+        sendSyncRequest(session: session, now: clock.now, allowAutoWait: false, trigger: trigger, reuseActiveReqId: false)
+    }
+
+    @discardableResult
+    private func applyIncomingSummary(_ incoming: WatchSummary) -> Bool {
         let beforeAccepted = displayState.acceptedCount
         let changed = displayState.receive(incoming)
         syncCounters()
-        guard let latest = displayState.summary, displayState.acceptedCount > beforeAccepted else { return }
+        guard let latest = displayState.summary, displayState.acceptedCount > beforeAccepted else { return false }
         summary = latest
         if let encoded = try? JSONEncoder().encode(latest) {
             UserDefaults.standard.set(encoded, forKey: cacheKey)
@@ -447,6 +1034,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         if changed {
             recomputeLifecycleAndRedraw()
         }
+        return true
     }
 
     private func syncCounters() {
@@ -458,9 +1046,13 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
 
 extension WatchSessionReceiver: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        if let incoming = WatchSummary.fromApplicationContextDictionary(session.receivedApplicationContext) {
-            Task { @MainActor in
+        let received = WatchSummary.fromApplicationContextDictionary(session.receivedApplicationContext)
+        Task { @MainActor in
+            if let incoming = received {
                 self.applyIncomingSummary(incoming)
+            }
+            if activationState == .activated && self.isSceneActive {
+                self.requestRefreshFromPhone(force: false)
             }
         }
     }
@@ -468,7 +1060,10 @@ extension WatchSessionReceiver: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         if let incoming = WatchSummary.fromApplicationContextDictionary(applicationContext) {
             Task { @MainActor in
-                self.applyIncomingSummary(incoming)
+                let accepted = self.applyIncomingSummary(incoming)
+                if !self.isDebugFixture {
+                    self.flightLog.log("ctx_rx", sid: self.watchSessionId, seq: incoming.seq, extra: "n=\(incoming.agents.count) acc=\(accepted ? 1 : 0)")
+                }
             }
         }
     }
@@ -481,11 +1076,14 @@ extension WatchSessionReceiver: WCSessionDelegate {
         }
     }
 
-    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        if let incoming = WatchSummary.fromApplicationContextDictionary(message) {
-            Task { @MainActor in
-                self.applyIncomingSummary(incoming)
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        let reachable = session.isReachable
+        Task { @MainActor in
+            if !self.isDebugFixture {
+                self.flightLog.log("reach_change", sid: self.watchSessionId, reason: reachable ? "reachable" : "unreachable")
             }
+            guard reachable, self.isSceneActive, self.pendingRefreshWhenReachable, !self.isRefreshingFromPhone else { return }
+            self.dispatchSyncMessageBypassingThrottle()
         }
     }
 }

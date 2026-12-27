@@ -103,8 +103,8 @@ public final class RelayStateMachine: @unchecked Sendable {
         return "\(sec / 3600)h"
     }
 
-    public func makeResumeRequest(clientName: String = "iPhone-Relay") -> ResumeRequest {
-        ResumeRequest(clientName: clientName, sessionId: sessionId, lastSeq: lastSeq)
+    public func makeResumeRequest(clientName: String = "iPhone-Relay", heartbeatSec: Int? = nil) -> ResumeRequest {
+        ResumeRequest(clientName: clientName, sessionId: sessionId, lastSeq: lastSeq, heartbeatSec: heartbeatSec)
     }
 }
 

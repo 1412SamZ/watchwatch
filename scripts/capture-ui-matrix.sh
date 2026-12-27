@@ -34,7 +34,8 @@ for f in \
   04b_dlc_menu_scrolled.png \
   05_cf_deepseek.png 06_cf_gemini.png 07_cf_mistral_wait.png 08_cf_doubao_idle.png \
   09_lounge_list.png 09b_lounge_office.png \
-  matrix_office_dlc.png matrix_coverflow.png matrix_dlc_menu.png matrix_lounge.png; do
+  10a_hud_live.png 10b_hud_syncing.png 10c_hud_stale.png 10d_hud_offline.png 11_sync_settings.png 12_stats_age.png \
+  matrix_office_dlc.png matrix_coverflow.png matrix_dlc_menu.png matrix_lounge.png matrix_sync_hud.png; do
   rm -f "$OUT_DIR/$f"
 done
 
@@ -116,6 +117,12 @@ capture_one "07_cf_mistral_wait"       -wwTab coverflow -wwCoverIndex "$IDX_MIST
 capture_one "08_cf_doubao_idle"        -wwTab coverflow -wwCoverIndex "$IDX_DOUBAO"   -wwCoverState idle
 capture_one "09_lounge_list"           -wwLoungeDemo  -wwTab lounge  -wwOfficeMode loungeEnabled -wwIdleMins 30 -wwDLCMode deepseek -wwDLCUnmatched 0
 capture_one "09b_lounge_office"        -wwLoungeDemo  -wwTab office  -wwOfficeMode loungeEnabled -wwIdleMins 30 -wwDLCMode deepseek -wwDLCUnmatched 0
+capture_one "10a_hud_live"             -wwDemoSnapshot -wwDLCMode deepseek -wwDLCUnmatched 0 -wwHudState live
+capture_one "10b_hud_syncing"          -wwDemoSnapshot -wwDLCMode deepseek -wwDLCUnmatched 0 -wwHudState syncing
+capture_one "10c_hud_stale"            -wwDemoSnapshot -wwDLCMode deepseek -wwDLCUnmatched 0 -wwHudState stale   -wwHudAge 9s
+capture_one "10d_hud_offline"          -wwDemoSnapshot -wwDLCMode deepseek -wwDLCUnmatched 0 -wwHudState offline -wwHudAge 24s
+capture_one "11_sync_settings"         -wwDemoSnapshot -wwTab sync
+capture_one "12_stats_age"             -wwDemoSnapshot -wwTab stats -wwScrollStatsSummary
 
 # Delegate blank checks, pairwise pixel-diff assertions, and labeled matrix composition
 # to the shared app-delivery-framework-skill compose-matrix.py script.
@@ -199,11 +206,34 @@ write_spec("lounge.json", {
         {"a": "09_lounge_list.png", "b": "09b_lounge_office.png", "box": office_body, "min_diff": 5.0},
     ],
 })
+
+hud_bar = [40, 452, 376, 496]
+write_spec("sync_hud.json", {
+    "title": "WatchWatch P3 CAP · 4-State Connection HUD & Sync Menu",
+    "out": str(out / "matrix_sync_hud.png"),
+    "cols": 3,
+    "min_stddev": 8.0,
+    "items": [
+        {"label": "10a · HUD Live",            "path": str(out / "10a_hud_live.png")},
+        {"label": "10b · HUD Syncing",         "path": str(out / "10b_hud_syncing.png")},
+        {"label": "10c · HUD Stale (9s)",      "path": str(out / "10c_hud_stale.png")},
+        {"label": "10d · HUD Offline (24s)",   "path": str(out / "10d_hud_offline.png")},
+        {"label": "11 · Sync Settings (3)",    "path": str(out / "11_sync_settings.png")},
+        {"label": "12 · Stats Age Rows",       "path": str(out / "12_stats_age.png")},
+    ],
+    "distinct": [
+        {"a": "10a_hud_live.png",    "b": "10b_hud_syncing.png", "box": hud_bar, "min_diff": 0.4},
+        {"a": "10c_hud_stale.png",   "b": "10d_hud_offline.png", "box": hud_bar, "min_diff": 0.4},
+        {"a": "10a_hud_live.png",    "b": "10c_hud_stale.png",   "box": hud_bar, "min_diff": 0.8},
+        {"a": "10a_hud_live.png",    "b": "11_sync_settings.png","box": office_body, "min_diff": 5.0},
+    ],
+})
 PY
 
 python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/office_dlc.json"
 python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/coverflow.json"
 python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/dlc_menu.json"
 python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/lounge.json"
+python3 "$COMPOSE_MATRIX" --spec "$SPEC_DIR/sync_hud.json"
 
 echo "WATCHWATCH_CAP=PASS out=$OUT_DIR"

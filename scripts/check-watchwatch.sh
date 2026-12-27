@@ -22,11 +22,9 @@ swift build -c release --product watchwatch-server
 echo "=== [3/5] Watch zero-secrets static scan + zero-reinit E2E ==="
 python3 scripts/test-zero-reinit.py
 
-echo "=== [4/5] Swift 6 @MainActor background-callback isolation scan (RelayService.swift) ==="
+echo "=== [4/5] Swift 6 @MainActor background-callback isolation scan (RelayService + WatchSessionReceiver) ==="
 python3 - <<'PY'
 import pathlib, re
-src = pathlib.Path("WatchWatchApp/iOS/RelayService.swift").read_text(encoding="utf-8")
-lines = src.splitlines()
 patterns = [
     "sec_protocol_options_set_verify_block",
     "browseResultsChangedHandler =",
@@ -34,34 +32,46 @@ patterns = [
     "viabilityUpdateHandler =",
     "betterPathUpdateHandler =",
     ".stateUpdateHandler =",
-    ".receive(",
+    ".receive(minimumIncompleteLength:",
+    "session.sendMessage(",
+    "UIApplication.shared.beginBackgroundTask(",
 ]
-current_func = None
-brace_depth = 0
-func_depth = None
 violations = []
-for idx, line in enumerate(lines, 1):
-    stripped = line.strip()
-    if stripped.startswith("//"):
-        continue
-    if re.search(r"\bfunc\s+\w+", stripped):
-        is_nonisolated = "nonisolated" in stripped
-        current_func = (idx, stripped, is_nonisolated)
-        func_depth = brace_depth
-    for pat in patterns:
-        if pat in stripped and not pat.endswith("Handler ="):
-            if not current_func or not current_func[2]:
-                violations.append(f"L{idx}: '{pat}' outside nonisolated func (in: {current_func})")
-        elif pat.endswith("Handler =") and "= nil" not in stripped and pat in stripped:
-            if not current_func or not current_func[2]:
-                violations.append(f"L{idx}: '{pat}' outside nonisolated func (in: {current_func})")
-    brace_depth += line.count("{") - line.count("}")
-    if func_depth is not None and brace_depth <= func_depth:
-        current_func = None
-        func_depth = None
+for rel in ("WatchWatchApp/iOS/RelayService.swift", "WatchWatchApp/Watch/WatchSessionReceiver.swift"):
+    src = pathlib.Path(rel).read_text(encoding="utf-8")
+    current_func = None
+    pending_func = None
+    brace_depth = 0
+    func_depth = None
+    for idx, line in enumerate(src.splitlines(), 1):
+        stripped = line.strip()
+        if stripped.startswith("//"):
+            continue
+        if re.search(r"\bfunc\s+\w+", stripped):
+            is_nonisolated = "nonisolated" in stripped
+            if "{" in stripped:
+                current_func = (idx, stripped, is_nonisolated)
+                func_depth = brace_depth
+                pending_func = None
+            else:
+                pending_func = (idx, stripped, is_nonisolated)
+        elif pending_func is not None and "{" in stripped:
+            current_func = pending_func
+            func_depth = brace_depth
+            pending_func = None
+        for pat in patterns:
+            if pat in stripped:
+                if pat.endswith("Handler =") and "= nil" in stripped:
+                    continue
+                if not current_func or not current_func[2]:
+                    violations.append(f"{rel}:L{idx}: '{pat}' outside nonisolated func (in: {current_func})")
+        brace_depth += line.count("{") - line.count("}")
+        if func_depth is not None and brace_depth <= func_depth:
+            current_func = None
+            func_depth = None
 if violations:
     raise SystemExit("FAIL: Swift 6 @MainActor isolation hazard:\n  " + "\n  ".join(violations))
-print("PASS: All NWProtocolTLS/NWBrowser/NWConnection callbacks in RelayService.swift are inside nonisolated funcs.")
+print("PASS: All NW*/WCSession.sendMessage/beginBackgroundTask callbacks in RelayService + WatchSessionReceiver are inside nonisolated funcs.")
 PY
 
 echo "=== [5/5] Real self-signed LAN TLS certificate pinning E2E ==="

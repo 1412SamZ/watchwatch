@@ -10,6 +10,8 @@ struct ServerConfig {
     var coalesceSeconds: TimeInterval = WatchWatchProtocol.defaultCoalesceSeconds
     var heartbeatSeconds: TimeInterval = WatchWatchProtocol.defaultHeartbeatSeconds
     var scenario: String = "demo"
+    var agentsFilePath: String?
+    var flightLogPath: String?
     var localLookbackHours: Double = 24
     var localActiveSeconds: TimeInterval = 120
     var loopbackOnly: Bool = true
@@ -39,6 +41,10 @@ struct ServerConfig {
                 i += 1; cfg.heartbeatSeconds = Double(args[i]) ?? cfg.heartbeatSeconds
             case "--scenario":
                 i += 1; cfg.scenario = args[i]
+            case "--agents-file":
+                i += 1; cfg.agentsFilePath = args[i]
+            case "--flight-log":
+                i += 1; cfg.flightLogPath = args[i]
             case "--local-hours":
                 i += 1; cfg.localLookbackHours = Double(args[i]) ?? cfg.localLookbackHours
             case "--local-active-sec":
@@ -70,7 +76,9 @@ struct ServerConfig {
                   --session-id <str>            Persistent logical session ID (default: ww-studio-01)
                   --coalesce <sec>              Dirty merge window (default: 5)
                   --heartbeat <sec>             Sparse heartbeat interval (default: 60)
-                  --scenario <local|demo|quiet|busy>  Agent data source (use 'local' for real Codex/Antigravity/Claude logs)
+                  --scenario <local|file|demo|quiet|busy>  Agent data source ('file' reads --agents-file from agent_sim.py)
+                  --agents-file <path>                JSON file with {"frozen":bool,"agents":[...]} for --scenario file
+                  --flight-log <path>                 Append zero-secret JSONL flight log events
                   --local-hours <num>                 Lookback window for --scenario local (default: 24)
                   --local-active-sec <sec>            Idle timeout for --scenario local (default: 120)
                   --loopback | --lan            Bind to 127.0.0.1 (default) or all LAN interfaces
@@ -124,9 +132,16 @@ final class WatchWatchServer: @unchecked Sendable {
     var listener: NWListener?
     var connections: [ObjectIdentifier: NWConnection] = [:]
     var readyConnections: Set<ObjectIdentifier> = []
+    var connHadReady: Set<ObjectIdentifier> = []
     var connCreatedAt: [ObjectIdentifier: Date] = [:]
+    var connStartMono: [ObjectIdentifier: ContinuousClock.Instant] = [:]
     var recvBuffers: [ObjectIdentifier: Data] = [:]
     var sentPerConn: [ObjectIdentifier: Int] = [:]
+    var clientHeartbeatSec: [ObjectIdentifier: Int] = [:]
+    var lastFrameSentPerConn: [ObjectIdentifier: ContinuousClock.Instant] = [:]
+    let clock = ContinuousClock()
+    var lastLocalScanAt: ContinuousClock.Instant?
+    var lastScanCompletedAt: ContinuousClock.Instant?
     var seq: Int = 0
     var emittedTotal: Int = 0
     var timer: DispatchSourceTimer?
@@ -135,7 +150,16 @@ final class WatchWatchServer: @unchecked Sendable {
     var lastVisualKey: String = ""
     var cachedAgents: [AgentSnapshot]?
     var isScanning: Bool = false
+    var scanGeneration: UInt64 = 0
+    var minScanGenPerClient: [ObjectIdentifier: UInt64] = [:]
+    var forcePushAfterScan: Bool = false
+    var pendingRescanAfterScan: Bool = false
     let localScanner: LocalAgentScanner
+    let flightLog: FlightLog?
+
+    private var usesScannedSource: Bool {
+        cfg.scenario == "local" || cfg.scenario == "file"
+    }
 
     init(cfg: ServerConfig) {
         self.cfg = cfg
@@ -144,7 +168,25 @@ final class WatchWatchServer: @unchecked Sendable {
             activeThresholdSeconds: cfg.localActiveSeconds,
             maxSessions: 12
         ))
+        self.flightLog = cfg.flightLogPath.map { FlightLog(url: URL(fileURLWithPath: $0), end: "mac_srv", maxBytes: 524_288) }
         self.seq = Self.loadPersistedSeq(path: cfg.seqFilePath, sessionId: cfg.sessionId)
+    }
+
+    private struct SimAgentsFile: Decodable {
+        let frozen: Bool?
+        let agents: [AgentSnapshot]
+    }
+
+    private static func loadAgentsFile(path: String?) -> (agents: [AgentSnapshot], frozen: Bool)? {
+        guard let path, let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else { return nil }
+        let dec = JSONDecoder()
+        if let wrapped = try? dec.decode(SimAgentsFile.self, from: data) {
+            return (wrapped.agents, wrapped.frozen ?? false)
+        }
+        if let list = try? dec.decode([AgentSnapshot].self, from: data) {
+            return (list, false)
+        }
+        return nil
     }
 
     private static func loadPersistedSeq(path: String?, sessionId: String) -> Int {
@@ -212,6 +254,7 @@ final class WatchWatchServer: @unchecked Sendable {
                 let bind = self.cfg.loopbackOnly ? "127.0.0.1" : "0.0.0.0"
                 print("watchwatch-server READY [\(mode)] \(bind):\(self.cfg.port) session=\(self.cfg.sessionId) scenario=\(self.cfg.scenario) coalesce=\(Int(self.cfg.coalesceSeconds))s heartbeat=\(Int(self.cfg.heartbeatSeconds))s")
                 fflush(stdout)
+                self.flightLog?.log("server_ready", seq: self.seq, extra: "sc=\(self.cfg.scenario) co=\(Int(self.cfg.coalesceSeconds))s")
             case .failed(let err):
                 fputs("Listener failed: \(err)\n", stderr)
                 exit(1)
@@ -226,7 +269,7 @@ final class WatchWatchServer: @unchecked Sendable {
 
         self.listener = listener
         listener.start(queue: queue)
-        if cfg.scenario == "local" {
+        if usesScannedSource {
             triggerBackgroundScan(pushImmediatelyToNewClient: false)
         }
         startTicker()
@@ -236,6 +279,7 @@ final class WatchWatchServer: @unchecked Sendable {
         let id = ObjectIdentifier(conn)
         connections[id] = conn
         connCreatedAt[id] = Date()
+        connStartMono[id] = clock.now
         recvBuffers[id] = Data()
         sentPerConn[id] = 0
 
@@ -243,34 +287,49 @@ final class WatchWatchServer: @unchecked Sendable {
             guard let self else { return }
             switch state {
             case .ready:
+                guard self.connections[id] === conn else { return }
                 self.readyConnections.insert(id)
+                self.connHadReady.insert(id)
                 self.connCreatedAt.removeValue(forKey: id)
                 print("CLIENT CONNECTED \(id) (ready=\(self.readyConnections.count)/\(self.connections.count))")
                 fflush(stdout)
+                self.flightLog?.log("client_conn", extra: "ready=\(self.readyConnections.count)")
                 self.receiveLine(conn)
-                if self.cfg.scenario == "local" {
-                    if let cached = self.cachedAgents {
-                        self.pushSnapshot(to: conn, id: id, envelope: self.makeEnvelope(agents: cached, advanceSeq: self.seq == 0))
-                        self.triggerBackgroundScan(pushImmediatelyToNewClient: false)
-                    } else {
-                        self.triggerBackgroundScan(pushImmediatelyToNewClient: true)
-                    }
+                if self.usesScannedSource {
+                    // Require a scan that starts after this client became ready so pre-connection scans aren't misread as fresh.
+                    self.minScanGenPerClient[id] = self.scanGeneration + 1
+                    self.triggerBackgroundScan(pushImmediatelyToNewClient: true)
                 } else {
                     self.pushSnapshot(to: conn, id: id, envelope: self.buildEnvelope(advanceSeq: self.seq == 0))
                 }
-            case .failed, .cancelled:
-                self.connections.removeValue(forKey: id)
-                self.readyConnections.remove(id)
-                self.connCreatedAt.removeValue(forKey: id)
-                self.recvBuffers.removeValue(forKey: id)
-                self.sentPerConn.removeValue(forKey: id)
-                print("CLIENT DISCONNECTED \(id) (remaining=\(self.connections.count))")
-                fflush(stdout)
+            case .failed(let err):
+                self.cleanupConnection(conn, id: id, closeReason: "failed:\(err)")
+            case .cancelled:
+                self.cleanupConnection(conn, id: id, closeReason: "cancelled")
             default:
                 break
             }
         }
         conn.start(queue: queue)
+    }
+
+    private func cleanupConnection(_ conn: NWConnection, id: ObjectIdentifier, closeReason: String) {
+        guard connections[id] === conn else { return }
+        let hadReady = connHadReady.remove(id) != nil
+        let sent = sentPerConn.removeValue(forKey: id) ?? 0
+        let hbText = clientHeartbeatSec.removeValue(forKey: id).map(String.init) ?? "off"
+        let uptimeMs = connStartMono.removeValue(forKey: id).map { max(0, Int(elapsedSeconds(from: $0, to: clock.now) * 1000)) } ?? 0
+        let scanHealth = currentScanHealth(now: clock.now)
+        let scanAgeText = scanHealth.ageSec.map { "\($0)s" } ?? "n/a"
+        connections.removeValue(forKey: id)
+        readyConnections.remove(id)
+        connCreatedAt.removeValue(forKey: id)
+        recvBuffers.removeValue(forKey: id)
+        lastFrameSentPerConn.removeValue(forKey: id)
+        minScanGenPerClient.removeValue(forKey: id)
+        print("CLIENT DISCONNECTED \(id) reason=\(closeReason) ready=\(hadReady) sent=\(sent) hb=\(hbText) scan_age=\(scanAgeText) uptime_ms=\(uptimeMs) (remaining=\(connections.count))")
+        fflush(stdout)
+        flightLog?.log("client_disc", hb: hbText == "off" ? nil : Int(hbText), scanOk: scanHealth.ok, reason: closeReason, extra: "sent=\(sent) up=\(uptimeMs)ms scan=\(scanAgeText)")
     }
 
     private func receiveLine(_ conn: NWConnection) {
@@ -310,8 +369,15 @@ final class WatchWatchServer: @unchecked Sendable {
                 conn.send(content: line, completion: .contentProcessed { _ in })
             }
         case .resume(let req):
-            print("CLIENT RESUME \(id) session=\(req.sessionId ?? "nil") last_seq=\(req.lastSeq) server_seq=\(seq)")
+            let negotiatedHb = WatchSyncMode.clampHeartbeatSec(req.heartbeatSec)
+            if let negotiatedHb {
+                clientHeartbeatSec[id] = negotiatedHb
+            } else {
+                clientHeartbeatSec.removeValue(forKey: id)
+            }
+            print("CLIENT RESUME \(id) session=\(req.sessionId ?? "nil") last_seq=\(req.lastSeq) server_seq=\(seq) hb=\(negotiatedHb.map(String.init) ?? "off")")
             fflush(stdout)
+            flightLog?.log("resume_rx", seq: req.lastSeq, hb: negotiatedHb, extra: "srv=\(seq)")
             if req.sessionId == cfg.sessionId && req.lastSeq >= seq {
                 // Fast-forward monotonically so restarting the server never stalls the client on ignoredStale.
                 let jumped = req.lastSeq > seq
@@ -321,15 +387,16 @@ final class WatchWatchServer: @unchecked Sendable {
                     print("SEQ FAST-FORWARD -> \(seq)")
                     fflush(stdout)
                 }
-                if cfg.scenario == "local" {
-                    if let cached = cachedAgents {
-                        pushSnapshot(to: conn, id: id, envelope: makeEnvelope(agents: cached, advanceSeq: true))
-                    } else {
-                        triggerBackgroundScan(pushImmediatelyToNewClient: true)
-                    }
+                if usesScannedSource {
+                    // Wait for a scan strictly newer than this resume request.
+                    minScanGenPerClient[id] = scanGeneration + 1
+                    triggerBackgroundScan(pushImmediatelyToNewClient: true)
                 } else {
                     pushSnapshot(to: conn, id: id, envelope: buildEnvelope(advanceSeq: true))
                 }
+            } else if let negotiatedHb {
+                // Acknowledge effective_hb_sec immediately even when no snapshot push is required.
+                sendHeartbeat(to: conn, id: id, effectiveHbSec: negotiatedHb)
             }
         case .unknown:
             break
@@ -338,7 +405,7 @@ final class WatchWatchServer: @unchecked Sendable {
 
     private func startTicker() {
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        let interval: Double = (cfg.scenario == "local") ? 2.0 : 1.0
+        let interval: Double = 1.0
         timer.schedule(deadline: .now() + interval, repeating: interval)
         timer.setEventHandler { [weak self] in
             self?.tick()
@@ -359,8 +426,15 @@ final class WatchWatchServer: @unchecked Sendable {
             }
         }
         guard !readyConnections.isEmpty else { return }
-        if cfg.scenario == "local" {
-            triggerBackgroundScan(pushImmediatelyToNewClient: false)
+        if usesScannedSource {
+            let monoNow = clock.now
+            let scanInterval: TimeInterval = (cfg.scenario == "file") ? 1.0 : 2.0
+            let scanDue = lastLocalScanAt.map { elapsedSeconds(from: $0, to: monoNow) >= scanInterval } ?? true
+            if scanDue {
+                lastLocalScanAt = monoNow
+                triggerBackgroundScan(pushImmediatelyToNewClient: false)
+            }
+            emitHeartbeatsIfDue(now: monoNow)
             return
         }
         let elapsed = now.timeIntervalSince(startTime)
@@ -369,26 +443,120 @@ final class WatchWatchServer: @unchecked Sendable {
         }
         let probe = buildEnvelope(advanceSeq: false)
         maybeBroadcast(agents: probe.agents, forceInitial: false)
+        emitHeartbeatsIfDue(now: clock.now)
+    }
+
+    private func elapsedSeconds(from start: ContinuousClock.Instant, to end: ContinuousClock.Instant) -> TimeInterval {
+        let d = start.duration(to: end)
+        return Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
+    }
+
+    private func emitHeartbeatsIfDue(now: ContinuousClock.Instant) {
+        guard seq > 0 else { return }
+        for id in readyConnections {
+            guard let hbSec = clientHeartbeatSec[id], let conn = connections[id] else { continue }
+            let elapsed = lastFrameSentPerConn[id].map { elapsedSeconds(from: $0, to: now) } ?? Double(hbSec)
+            guard elapsed >= Double(hbSec) else { continue }
+            sendHeartbeat(to: conn, id: id, effectiveHbSec: hbSec)
+        }
+    }
+
+    private func currentScanHealth(now: ContinuousClock.Instant) -> (ageSec: Int?, ok: Bool?) {
+        guard usesScannedSource else { return (nil, nil) }
+        guard let completedAt = lastScanCompletedAt else { return (nil, false) }
+        let exactAge = max(0, elapsedSeconds(from: completedAt, to: now))
+        return (Int(exactAge), exactAge <= Double(WatchStreamPolicy.maxScanAgeSeconds))
+    }
+
+    private func sendHeartbeat(to conn: NWConnection, id: ObjectIdentifier, effectiveHbSec: Int) {
+        let now = clock.now
+        let health = currentScanHealth(now: now)
+        let msg = HeartbeatMessage(
+            sessionId: cfg.sessionId,
+            seq: max(0, seq),
+            effectiveHbSec: effectiveHbSec,
+            lastScanAgeSec: health.ageSec,
+            scanOk: health.ok
+        )
+        guard let line = try? msg.encodeLine() else { return }
+        lastFrameSentPerConn[id] = now
+        flightLog?.log("hb_tx", seq: max(0, seq), hb: effectiveHbSec, scanOk: health.ok, extra: health.ageSec.map { "scan=\($0)s" })
+        conn.send(content: line, completion: .contentProcessed { err in
+            if let err {
+                print("HB SEND ERR \(id): \(err)")
+            }
+        })
     }
 
     private func triggerBackgroundScan(pushImmediatelyToNewClient: Bool) {
-        guard !isScanning else { return }
+        if pushImmediatelyToNewClient {
+            forcePushAfterScan = true
+        }
+        guard !isScanning else {
+            if pushImmediatelyToNewClient {
+                pendingRescanAfterScan = true
+            }
+            return
+        }
         isScanning = true
+        scanGeneration &+= 1
+        let completedGen = scanGeneration
         let scanner = self.localScanner
+        let isFileMode = (cfg.scenario == "file")
+        let agentsPath = cfg.agentsFilePath
+        let fallbackCached = self.cachedAgents ?? []
         scanQueue.async { [weak self] in
-            let scanned = scanner.scan()
+            let scanned: [AgentSnapshot]
+            let frozen: Bool
+            if isFileMode {
+                if let loaded = Self.loadAgentsFile(path: agentsPath) {
+                    scanned = loaded.agents
+                    frozen = loaded.frozen
+                } else {
+                    scanned = fallbackCached
+                    frozen = true
+                }
+            } else {
+                scanned = scanner.scan()
+                frozen = false
+            }
             guard let self else { return }
+            let completedAt = self.clock.now
             self.queue.async {
                 self.isScanning = false
+                if !frozen {
+                    self.lastScanCompletedAt = completedAt
+                }
                 let wasEmpty = (self.cachedAgents == nil)
                 self.cachedAgents = scanned
-                guard !self.readyConnections.isEmpty else { return }
-                self.maybeBroadcast(agents: scanned, forceInitial: pushImmediatelyToNewClient || wasEmpty)
+                let forcePush = self.forcePushAfterScan
+                self.forcePushAfterScan = false
+                let needRescan = self.pendingRescanAfterScan
+                self.pendingRescanAfterScan = false
+                if !self.readyConnections.isEmpty {
+                    // Publish completed scans ONLY to clients eligible for `completedGen` (prevents both starvation and stale initial frames).
+                    let eligible = self.readyConnections.filter { (self.minScanGenPerClient[$0] ?? 0) <= completedGen }
+                    let pendingNewClients = self.readyConnections.filter { (self.minScanGenPerClient[$0] ?? 0) > completedGen }
+                    if !eligible.isEmpty {
+                        self.maybeBroadcast(agents: scanned, forceInitial: forcePush || wasEmpty, targets: eligible)
+                        for id in eligible {
+                            if let reqGen = self.minScanGenPerClient[id], reqGen <= completedGen {
+                                self.minScanGenPerClient.removeValue(forKey: id)
+                            }
+                        }
+                    }
+                    if !pendingNewClients.isEmpty {
+                        self.forcePushAfterScan = true
+                    }
+                }
+                if needRescan {
+                    self.triggerBackgroundScan(pushImmediatelyToNewClient: true)
+                }
             }
         }
     }
 
-    private func maybeBroadcast(agents: [AgentSnapshot], forceInitial: Bool) {
+    private func maybeBroadcast(agents: [AgentSnapshot], forceInitial: Bool, targets: Set<ObjectIdentifier>? = nil) {
         let now = Date()
         let elapsed = now.timeIntervalSince(startTime)
 
@@ -417,7 +585,7 @@ final class WatchWatchServer: @unchecked Sendable {
             return
         }
 
-        for id in readyConnections {
+        for id in (targets ?? readyConnections) {
             if let conn = connections[id] {
                 pushSnapshot(to: conn, id: id, envelope: envelope)
             }
@@ -431,7 +599,23 @@ final class WatchWatchServer: @unchecked Sendable {
     }
 
     private func pushSnapshot(to conn: NWConnection, id: ObjectIdentifier, envelope: SnapshotEnvelope) {
-        guard let line = try? envelope.encodeLine() else { return }
+        let now = clock.now
+        let health = currentScanHealth(now: now)
+        let perClientEnvelope = SnapshotEnvelope(
+            v: envelope.v,
+            type: envelope.type,
+            sessionId: envelope.sessionId,
+            seq: envelope.seq,
+            nowMs: envelope.nowMs,
+            machine: envelope.machine,
+            agents: envelope.agents,
+            today: envelope.today,
+            effectiveHbSec: clientHeartbeatSec[id],
+            lastScanAgeSec: health.ageSec,
+            scanOk: health.ok
+        )
+        guard let line = try? perClientEnvelope.encodeLine() else { return }
+        lastFrameSentPerConn[id] = now
         conn.send(content: line, completion: .contentProcessed { [weak self] err in
             guard let self else { return }
             if let err {
@@ -442,6 +626,7 @@ final class WatchWatchServer: @unchecked Sendable {
             self.sentPerConn[id] = count
             print("EMIT seq=\(envelope.seq) agents=\(envelope.agents.count) bytes=\(line.count) -> \(id) (#\(count))")
             fflush(stdout)
+            self.flightLog?.log("emit_snap", seq: envelope.seq, hb: perClientEnvelope.effectiveHbSec, scanOk: perClientEnvelope.scanOk, extra: "n=\(envelope.agents.count) b=\(line.count)")
             if self.cfg.injectDisconnectAfter > 0 && count >= self.cfg.injectDisconnectAfter {
                 print("FAULT DISCONNECT \(id) after \(count) sends")
                 fflush(stdout)
@@ -458,6 +643,8 @@ final class WatchWatchServer: @unchecked Sendable {
         switch cfg.scenario {
         case "local":
             agents = localScanner.scan()
+        case "file":
+            agents = Self.loadAgentsFile(path: cfg.agentsFilePath)?.agents ?? (cachedAgents ?? [])
         case "quiet":
             agents = [
                 AgentSnapshot(id: 0x1693, source: "codex", cwdBasename: "core", activity: AgentActivity(state: .idle), stateSinceMs: nowMs - 300_000, createdMs: nowMs - 900_000, toolCalls: 26, tokens: 31_200),

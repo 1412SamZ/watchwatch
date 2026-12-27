@@ -394,7 +394,7 @@ struct RelayStatusView: View {
                 .font(.caption)
                 .foregroundStyle(slateText)
                 .padding(.top, 1)
-            Text("切到后台或锁屏后暂停长连接并保留最新缓存；手动上滑强退期间暂停同步，Watch 保留最后画面，重开后自动按断点续传。")
+            Text("切后台后保留约 20 秒缓冲；手表亮屏期间维持短时实时流（每窗约 18s，放下手腕即停）；息屏后暂停长连接保留缓存。手动上滑强退期间无法唤醒，Watch 保留最后画面。")
                 .font(.caption2)
                 .foregroundStyle(slateText)
                 .fixedSize(horizontal: false, vertical: true)

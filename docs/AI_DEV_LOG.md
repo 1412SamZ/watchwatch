@@ -71,6 +71,13 @@
 - [x] 修复 `allowDLCForUnmatched == true` 时仍强制匹配 cloned Gemini 的真机缺陷（Watch Series 11 `user_verified`）
 - [x] 完成「下班休息区」`LoungeView` 纯列表、`模式 1/2`、`待处理视同为更新`、可配下班/保留时长、过期删除重随新形象及共享名册（`G1`/`CAP`/`CR` `PASS`，已推真机）
 - [x] 在 Watch Series 11 真机验收新版「休息区」列表、规则切换与自动下班（`user_verified`）并合入 `main`
+- [x] 完成第 1 档「Watch 反向叫醒 iPhone 按需刷新 + 20s 后台缓冲 + Swift 6 `sendMessage`/`beginBackgroundTask` 隔离沉淀」（`G1` 23/23 / `CAP` 11/11 / `CR` / `Release` 模拟器编译全 `PASS`；`RV` 3 轮止损并补齐最后拒绝后台时间保护）
+- [x] 修复真机实测发现的 3 个真实问题：`WCError 7007` 抢跑（新增 `sessionReachabilityDidChange` + 8s 超时 + 单次抬腕仅重试 1 次）、Mac `watchwatch-server` 重连/`resume` 吐旧缓存（新增 `forcePushAfterScan` + `pendingRescanAfterScan`）、Watch `statsPage` 条件插入行导致直推 `DLCSettingsView` 卡死（改为常驻行）；按确认的 `P0/H1` 将单帧断连升级为 **Watch 亮屏 18s 短时实时流 + 20s 续期 + 息屏发 `stop` + Mac `coalesce=2s`**，并同步加固 `../app-delivery-framework-skill` 的 `P0/H1` 与连接语义审查清单
+- [x] 按 `P0R` 方案盲审执行 `1 + 2` 简化重构（`watch_session_id` + `req_id` + `RelayWatchSessionGate` + `WatchLeaseState` + 10s 看门狗 + 服务端 `scan_ok`/`last_scan_age_sec` + 脱敏 Debug 断连日志 + 首次解锁前钥匙串防护 + 切表清理）；`G1`（27/27）/ `CAP`（17/17）/ 实时 TLS 帧探针通过，Mac `47822` 已重启
+- [x] 构建 Mac Agent 模拟器验证工具（`scripts/agent_sim.py`：`127.0.0.1:47829`，17 个模型按钮 + 一键增删/改状态/冻结扫描 + HTTP/CLI 自动化）+ `watchwatch-server --scenario file --agents-file` + 三端脱敏有界 `FlightLog`（`Documents/flight-log.jsonl`）与拉取合并脚本（`scripts/pull-flight-logs.py`），并已推至双端真机（`iPhone` 已实拉日志，`Watch` 已安装待解锁打开）
+- [x] 三端日志实锤抓出“手机后台收得到、手表收不到更新”根因（iOS 后台 `isReachable` 翻 `false` 静默跳过 `wc_skip hb_unreach/snap_unreach`）；已落地漏心跳 Watch→iPhone 轻量 `poll` 补查（Eco 档不动）+ 可达恢复补推 `stream_active`/心跳 + `ctx_rx` 日志（`G1` `30/30` 通过）
+- [x] 将 `iPhone ↔ Watch` 从 7 条通路精简为 4 条（删除 3 条后台 0% 送达的被动 `sendMessage`，`refresh`+`poll` 合为 `sync`，`WatchLeaseState` 5→3 态）并修复 iOS 27.2 无头唤醒 `isEffectivelyInBackground`（`G1` R3 无警告通过、`RV` R1–R3 止损并修复 6 项真问题/防御点、双端真机安装 `PASS`、`project.pbxproj` 干净）
+- [ ] 待用户在真机保持手表亮屏约 25s 实测新版：验证零 `recv_err`、`sync` 周期续期与 `freeze` 扫描异常橙点（`user_verified` 待测）
 - [ ] 按需基于 `ModularCharacterRecipe` + `customRecipes` 钩子开发自定义「捏人」编辑 UI
 - [ ] 按需跟进 `rv-modular-r2.txt` 3 条非阻塞备注（调色板重复 ID 防 `Dictionary(uniqueKeysWithValues:)`、`FigurineCoverFlowView` 初始化缓存过滤、混合 `customRecipes` 抢占说明与测试）及 `CR` 提及的既有 `DEMO` 角标与盆栽微重叠
 - [ ] 将 iPhone 与 Apple Watch 从 Debug 切换为 `Release` 构建并做 `Power Profiler` 真实耗电（`%/h`）与 30 分钟稳定性测量
@@ -95,8 +102,115 @@
 - **外部 `review-code-codex.sh` 空数组坑**：在 `set -u` 下未传 `--model` 会触发 `MODEL_ARGS[@]: unbound variable`；调用时显式传 `--model gpt-6.3-astra` 与 `--g1-file`。
 - **DLC 匹配字段口径**：`matchesDLC` 读取 `matchKeywords` 而非 `providerHints`。
 - **拆层部件视觉占比均衡**：`eyewear`（3 项）与 `headgear`（5 项）若直接等权 `pickLeastUsed`，办公室易出现 67% 眼镜与 80% 帽子/耳机；改用 `pickLeastUsed` 分桶（眼镜 `1/3`、头饰 `1/2`）并让 `recordUsage` 同步计入分桶，既保持未出现优先又让表情和发型层次透气。
+- **Swift 6 `WCSession.sendMessage` 回调陷阱**：`@MainActor` 类内直接传闭包给 `session.sendMessage(..., replyHandler:errorHandler:)` 会在 `NSOperationQueue` 后台线程触发 `_swift_task_checkIsolatedSwift` 崩溃（模拟器 `CAP` 抓到实锤 `.ips`）；现已收进 `nonisolated private static func` 并固化到 `scripts/check-watchwatch.sh` Gate 4（同步修复多行 `func` 签名解析与 `.receive(minimumIncompleteLength:` 精确匹配）。
+- **UIKit 后台任务过期回调红线**：`beginBackgroundTask` 的 `expirationHandler` 必须同步调用 `endBackgroundTask` 并带 generation 代际防过期误杀新任务，且前台发起刷新后切后台必须补申请独立 `bgRefreshTaskID`；若两任务均为 `.invalid` 则立刻 `.timeout` 回复并收拢传输。
+- **`WCError 7007` 抢跑与 `List` 首帧 push 卡死**：Watch 冷启/抬腕瞬间 `session.isReachable` 仍为 `false`（实测 `e7007 r0/0 27ms`），须等 `sessionReachabilityDidChange` 并限制单次抬腕最多自动重试 1 次（配 8s 超时退出）；`statsPage` 条件插入 `同步状态` 行在 `activationDidCompleteWith` 抢跑更新时会导致直推 `DLCSettingsView` 卡菊花，改为常驻行后 `CAP` 立即首轮恢复。
+- **Mac `watchwatch-server` 无客户端停扫导致吐旧缓存**：`tick()` 在 `readyConnections.isEmpty` 时跳过扫描，重连/`resume` 直接发 `cachedAgents` 会让 Watch 显示 `已同步` 却仍是旧数据；改为 `.ready`/`.resume` 强制新扫描（`forcePushAfterScan` + `pendingRescanAfterScan`），并将 `coalesce` 调为 `2s`。
+- **Watch 重装/重启后 `stream_id` 归零被手机永久拒收**：iPhone `RelayService` 持有 `lastSeenWatchStreamId` 高水位线；Watch 单独重装或被系统重启后若从 `1,2,3…` 重新计数，全部刷新会被判 `.ignored` 永久断联；已于本轮 `1 + 2` 重构彻底替换为每进程随机 `watch_session_id` + 内存递增 `req_id` + 有界退役环（`8` 条）与 `preStoppedReqIds` 预停止水位，消除时间戳种子、`UserDefaults` 水位持久化与时钟回拨锁死风险。
+- **iOS 前台 `backgroundTimeRemaining` 为 `DBL_MAX` 导致 `Int(rem.rounded())` 溢出闪退**：IEEE 754 中 `Double.greatestFiniteMagnitude.isFinite == true`，`RelayService.bgRemainSec()` 仅判 `isFinite` 会在前台直接触发 `SIGTRAP`；同时 `refreshWatchFlags()` 在 `WCSession` 未激活时先记录签名，导致激活后误触发“切表清理”。现已抽出 `WatchStreamPolicy.safeBackgroundRemainingSeconds`（限制 `0...3600`）并补单测，且 `refreshWatchFlags()` 仅在 `activationState == .activated` 后比对签名。
+- **Watch 后台拉起 iPhone 时 `applicationState` 为 `.inactive`（非 `.background`）导致 7× `recv_err` 僵尸连接**：无界面后台唤醒不跑 SwiftUI `.onChange(of: scenePhase)`，只判 `== .background` 会让 `isAppInBackground` 长期卡 `false`，`watch_stop` 不关连接直到系统冻结。现改为 `init()` 中 `!= .active` 默认后台待命，并直接监听 `UIApplication.didBecomeActiveNotification` / `didEnterBackgroundNotification`。
 
 ## 11. 变更记录（倒序排列，最新置于顶部）
+
+### [2026-12-27] 方案 1 减法收口：移除心跳协商补丁定时器，手表直接按自选档位发 `sync`
+- **变更摘要**：
+  - `Removed`: `WatchWatchApp/iOS/RelayService.swift` 删除 `pendingHbAckTask`、`pendingHbAckSummary` 与 `hbMismatch`（`200ms` 补丁定时器），消除为掩盖 Mac 抢跑帧而新增的等待状态；`snap_apply` 后立即完成 `refreshQueue`。
+  - `Changed`: `WatchWatchApp/Watch/WatchSessionReceiver.swift` 删除 `negotiatedHeartbeatSec`，周期 `sync` 节奏、`staleThresholdSeconds` 与 `evaluateHUDState` 直接读取用户自选 `syncMode.heartbeatSeconds`（均衡 `6s` / 极客 `3s` / 省电 `nil` 不发），彻底消除“首帧漏带 `hb=3` 误降级成省电档”的根因。
+- **已知保留问题（按用户要求留待后续按需处理）**：
+  - 若未来直连不支持心跳的老版本 Mac 服务端，手表仍会按 `3s/6s` 查手机内存快照（仅轻量蓝牙查询，不崩溃、不假绿）。
+  - `Eco` 档不发周期 `sync`，在下次抬腕前无法感知后续扫描停摆。
+  - 既有 `RV` R3 非阻塞备注（单飞保护下的旧 `upstream_gen` 理论竞态、刚进新租约首帧过期后不重置慢重试计数）及 Debug 构建下的真实续航（`%/h`）测量待后续补齐。
+- **验证情况**：
+  - `artifact_verified`: `G1` **`WATCHWATCH_G1=PASS`**（`.test-artifacts/g1-opt1.log`，`30/30` Release 单测 `0.895s`、`HAPPY_EYEBALLS 157.2ms`、Watch 零密钥/Gate 4/TLS Pin E2E/Xcode 双端模拟器构建通过）。
+  - `runtime_verified`: 双端真机安装成功（`INSTALL_WATCH=PASS`、`INSTALL_IPHONE_R2=PASS`、`project.pbxproj` 已还原匿名干净）。4 端对齐实测（`.test-artifacts/flight-opt1.txt`，`65` 条事件）：2 次完整抬腕唤醒（iPhone `bg=True, bg_rem=14–15`）均在 **`1.08–1.18s`** 变绿（`ctx_rx` 仅 `91–168ms`，`n=6 → n=8` 同步准确），落腕 **`13–14ms`** 内完成 `watch_stop → bg_teardown → mac_srv client_disc(cancelled)`，**零 `recv_err`、零 `ready=2` 僵尸连接、零 `wc_skip`、零 `e7007`、零崩溃**；因两次亮屏均 `< 2s`，**`3s` 周期 `sync`、18s 轮换与 `freeze` 扫描卡住橙点本轮未触发**（诚实保留为 `unverified`）。
+  - `user_verified`: `unverified`（按用户要求冻结当前版本，保留上述已知未测/备注项）。
+
+### [2026-12-27] 精简 `iPhone ↔ Watch` 为 4 条通路 + 修复 iOS 27.2 无头唤醒僵尸连接
+- **变更摘要**：
+  - `Changed`: `Sources/WatchWatchCore/Protocol.swift` 将 `WatchLeaseState` 精简为 3 态（`.idle / .waiting / .active`），合并 `refresh`/`poll` 为 `syncAction = "sync"`（增 `relayEpochKey`、`upstreamAgeSec`、`upstreamGen`、`relayEpoch`），删除 `makeHeartbeatPayload` / `makeStreamStatusPayload` 及被动事件常量；`shouldPollOnMissedHeartbeat` 替换为 `isSyncDue`；修复 `FlightLog` `Sendable` 编译警告。
+  - `Changed`: `WatchWatchApp/iOS/RelayService.swift` 新增 `isEffectivelyInBackground`（含 `bgRemainSec() != nil` 识别 iOS 27.2 无头唤醒 `applicationState == .active`）并覆盖全部 12+ 处前后台分支与日志；删除 `pushWatchHeartbeat`、`notifyWatchStreamStatus`、`sendWatchPayload` 及 `pushToWatch` 内被动 `sendMessage`；合并 `handleWatchSyncRequest`（复用活跃 `req_id` 零重连回内存快照，租约过期同 ID 回 `.stopped`，`ContinuousClock` 单调时钟算 `upstream_age_sec`，拦截旧心跳参数快照完成新模式请求）。
+  - `Changed`: `WatchWatchApp/Watch/WatchSessionReceiver.swift` 删除 `didReceiveMessage` / `handleIncomingMessage` / `poll` 及 18→20s 人为黄点空档，统一为单 `sync` RPC + 单 `10s` 看门狗；`upstream_age_sec` 与 `last_scan_age_sec` 锚定发送时刻 `sentAt` 并计入 RTT；切换模式立即退役旧租约防 `Eco` 误轮询；新 `req_id` 收 `.stopped` 走退避重试；落腕 `stop` 回退携带 `nextReqId`。
+  - `Tests`: `Tests/WatchWatchCoreTests/RelayEndpointPlanTests.swift` 更新断言为 `syncAction`、`relayEpochKey`、`WatchLeaseState` 3 态与 `WatchStreamPolicy.isSyncDue`（`Eco` 恒 `false`、`Balanced` 6s、`Turbo` 3s）。
+- **验证情况**：
+  - `artifact_verified`：`G1` **`WATCHWATCH_G1=PASS`**（`.test-artifacts/g1-7to4-r3.log`，`30/30` Release 单测，零 Swift 6 警告，Xcode iOS+watchOS 模拟器构建通过）。`RV` R1–R3（`.test-artifacts/rv-7to4-*.txt`）按 3 轮止损收口：采纳并修毕 `isEffectivelyInBackground` 漏网、`.cancelled` 统一走 `handleActiveDrop`、`sentAt`/RTT 防假绿、切 `Eco` 立即退役、旧心跳快照拦截、单调时钟与 `stop` 回退 `nextReqId`；驳回/留备注项含前台 20s grace 语义、旧 `Eco` 兼容、单飞下的 `upstream_gen` 理论竞态及 `scanAge` 间隔内本地预测防误报。
+  - `runtime_verified`：真机签名构建并安装 `INSTALL_IPHONE=PASS` 与 `INSTALL_WATCH=PASS`，`WatchWatch.xcodeproj/project.pbxproj` 已还原匿名干净（`PBXPROJ_CLEAN=YES`）；尚待真机亮屏 25s 实跑收日志。
+  - `user_verified`：`unverified`（`Eco` 档明确不发周期 `sync`，无法在下次抬腕前感知后续扫描停摆）。
+
+### [2026-12-27] 实锤定位并修复 iOS 后台 `isReachable` 跳过推送导致手表断流（新增漏心跳 `poll` 补查）
+- **实锤根因（来自真机小红书后台 3 端对齐日志 `.test-artifacts/flight-merged.txt`）**：
+  - Watch→iPhone `sendMessage` 在小红书后台 7/7 成功（`120–400ms`），后台任务续期实锤可用（`bg_rem 15→11→7→5→15`）；
+  - 但 iPhone→Watch 的 `isReachable` 在请求抵达 `8ms` 后翻 `false`，导致 `pushToWatch` / `pushWatchHeartbeat` / `notifyWatchStreamStatus` 静默跳过全部 `4` 次心跳、`2` 次新快照与 `.stopped` 通知（`wc_skip hb_unreach/snap_unreach/st_unreach`），手表第 6s 即误报橙点 `stale`；另外 `sessionReachabilityDidChange(true)` 补推漏传 `streamActive`，息屏 `stop` 漏刷 HUD 导致下次抬腕闪 `live->syncing`。
+- **修复**：
+  - `Sources/WatchWatchCore/Protocol.swift` 新增 `WatchRefreshProtocol.pollAction = "poll"` 与 `WatchStreamPolicy.shouldPollOnMissedHeartbeat(...)`（`Eco` 档返回 `false`）。
+  - `WatchWatchApp/iOS/RelayService.swift` 新增 `handleWatchPollRequest`（仅校验当前活跃租约直接回内存快照+`scan_ok`，零重连/零写盘），并在 `sessionReachabilityDidChange(true)` 补推带 `streamActive` 的最新快照与心跳。
+  - `WatchWatchApp/Watch/WatchSessionReceiver.swift` 在前台 1s tick 中仅当漏收 1 个心跳周期时发起单飞轻量 `poll` 补查（每周期最多 1 次，息屏立即停），息屏立即刷新 HUD，并补齐 `ctx_rx` / `wc_rx_drop` / `poll_tx` / `poll_rx` / `poll_err` 日志。
+  - `Tests/WatchWatchCoreTests/RelayEndpointPlanTests.swift` 增 `testShouldPollOnMissedHeartbeatRespectsEcoAndThrottle`（`30/30` 通过）。
+- **验证情况**：`G1` **`WATCHWATCH_G1=PASS`**（`.test-artifacts/g1-headless-bg-fix.log`，`30/30` Release 单测 `0.956s`，`HAPPY_EYEBALLS 161.3ms`）；实测三端日志还发现 `updateApplicationContext` (`ctx_rx`) 仅 `171–273ms` 即送达 Watch（甚至快过 `sendMessage`），并修复 `init()` 无界面唤醒 `isAppInBackground` 卡 `false`（消除 7× `recv_err` 与 `ready=2` 僵尸双连接）及 `ctx_rx` 抢先到达导致 `reply_rx` 未重置重连计数。**双端真机均已安装新版**（`project.pbxproj` 已还原匿名干净），待实测确认无 `recv_err` 及 `poll` / `scan_ok=false` 标橙效果。
+
+### [2026-12-27] 修复真机 iPhone 启动闪退（`backgroundTimeRemaining == DBL_MAX` 溢出 + 冷启动误判切表）
+- **根因（5 份 `.ips` 实锤）**：`WatchWatchiOS-2026-12-27-{184111,184449,190105,190107,190108}.ips` 全部指向同一堆栈：`session(_:activationDidCompleteWith:)` → `refreshWatchFlags()`（未激活态记录了旧签名）→ `handlePairedWatchChanged()` → `debugLog()` → `bgRemainSec()` 中 `Int(DBL_MAX.rounded())` 触发 `SIGTRAP`。
+- **修复**：`Protocol.swift` 新增 `WatchStreamPolicy.safeBackgroundRemainingSeconds(_:)`（过滤非有限值、负数及 `> 3600`）；`RelayService.swift` 改用该 helper 并限制 `refreshWatchFlags()` 仅在 `activationState == .activated` 后比对签名；`RelayEndpointPlanTests.swift` 新增 `DBL_MAX` / `infinity` / `NaN` / 边界单测。
+- **验证情况**：`G1` **`WATCHWATCH_G1=PASS`**（`29/29` Release 单测 `1.082s`）；重装启动真机 iPhone 16 Pro 后 `NEW_IPS_AFTER_FIX=NONE`，`0.73s` 内完成 TLS 建连并应用 `seq=1201`（`n=2`, `scan_ok=true`），已拉回对齐日志（发现真机 iPhone 时钟较 Mac 快约 `~45ms`）。
+
+### [2026-12-27] 新增 Mac Agent 模拟器（UI+自动化）、三端脱敏飞行日志与真机推送
+- **变更摘要**：
+  - `Added`: `Sources/WatchWatchCore/Protocol.swift` 新增共享有界零敏感 `FlightLog`（异步串行写入 JSONL，单文件 ≤`128KB` 自动保留后半段，仅含时间戳/事件名/短会话前缀/`req`/`seq`/`hb`/`scan_ok`/`bg`/`bg_rem`/固定原因码，零 IP/密钥/路径/正文）。
+  - `Changed`: `Sources/WatchWatchServer/main.swift` 新增 `--scenario file --agents-file <path>`（复用 `scanQueue` 与 `scan_ok` 链路，支持 `frozen:true` 实测扫描异常标橙）与 `--flight-log <path>`（`mac_srv` 事件流）；`RelayService.swift` 与 `WatchSessionReceiver.swift` 接入 `Documents/flight-log.jsonl` 埋点（含启动首条 `app_launch` 与 `race_fail`）。
+  - `Added`: `scripts/agent_sim.py`（零依赖单文件 Mac 本地控制台 `http://127.0.0.1:47829` + HTTP/CLI 自动化接口：读取 16 个 DLC 模型 + `通用未匹配` 共 17 个模型按钮、一键增删/清空/切状态/冻结扫描，原子写 `sim-agents.json` 并记 `mac_sim` 日志）；`scripts/pull-flight-logs.py`（`devicectl` 拉取双端日志并按 `ts_ms` 合并四路事件时间轴）。
+- **方法偏差**：系统 Python 缺失 `tkinter`，将“原生 Mac 窗口”收敛为本机回环网页控制台（`127.0.0.1:47829`），免编译零新增依赖，且 UI 与自动化共用同一套接口；不改变验收。
+- **验证情况**：
+  - `artifact_verified`：`G1` **`WATCHWATCH_G1=PASS`**（`.test-artifacts/g1-sim-flight-r3.log`：`28/28` Release 单测含 `FlightLog` 截断与字段断言、Watch 零密钥、Gate 4、TLS Pin E2E、Xcode 模拟器构建）；`py_compile` 通过；未对本轮验证工具与埋点增量单跑 `RV`。
+  - `runtime_verified`：`agent_sim.py`（`PID 62344`）与 `watchwatch-server --scenario file`（`PID 62345`，`47822`，`coalesce=1s`）已上线，CLI 增删/冻结/TLS 探针时间轴对齐通过；双端模拟器实测写入 `Documents/flight-log.jsonl`；**双端真机安装完成**（`project.pbxproj` 已自动还原匿名干净），真机 `iPhone` 已通过 `pull-flight-logs.py --pull` 成功拉回 `ios-flight.jsonl`（`81B` `app_launch`）；真机 `Watch` 因锁屏暂未拉起。
+  - `user_verified`：`unverified`（待用户解锁真机并打开 WatchWatch 进行三端协同验证）。
+
+### [2026-12-27] 1+2 连通性简化重构（会话代次收敛、10s 看门狗、扫描活性证明、钥匙串与切表防护）
+- **变更摘要**：
+  - `Changed`: `Sources/WatchWatchCore/Protocol.swift` 移除旧 `stream_id` / 时间戳种子协议，替换为每进程随机 `watch_session_id` + 内存递增 `req_id` + `RelayWatchSessionGate`（8 条有界退役环 + 跨会话 `preStoppedReqIds` 预停止水位 + 独立 `.preStopped` 返回值）+ `WatchLeaseState` 单枚举；`SnapshotEnvelope` / `HeartbeatMessage` / `WatchRefreshProtocol` 增可选 `last_scan_age_sec` 与 `scan_ok`（缺省兼容旧服务）；`WatchStreamPolicy.evaluateHUDState` 增 `scanHealthy == false` 强制橙点 `.stale`。
+  - `Changed`: `Sources/WatchWatchServer/main.swift` 在 `scanQueue` 返回瞬间记录真实 `lastScanCompletedAt`，以浮点秒数比较 `<= 10.0` 下发 `scan_ok` / `last_scan_age_sec`；断连日志补充 `reason/ready/sent/hb/scan_age/uptime_ms` 并校验连接实例归属。
+  - `Changed`: `WatchWatchApp/iOS/RelayService.swift` 接入 `RelayWatchSessionGate`（等待确认期间幂等不提前返 `.live`、`.preStopped` 不误伤活跃会话、前台 6s 超时发无心跳 `resume`、无租约时 `streamActive` 传 `nil`、仅 `.applied` 后更新心跳与扫描健康）；`handleActiveDrop` 严格校验 `activeId == expectedConnectionId`；`loadStoredPin()` 区分 `errSecInteractionNotAllowed` 与 `errSecItemNotFound`（锁屏不清空配置、`useTLS` 无指纹且被锁时 fail-closed 返 `.offline`、回前台自动重试）；新增 `sessionWatchStateDidChange` 切表清理（取消 grace 并关闭上游心跳）；Debug 日志全脱敏（不输出主机 IP/误差原文/Watch 目录路径）。
+  - `Changed`: `WatchWatchApp/Watch/WatchSessionReceiver.swift` 改用内存 `UUID` `watchSessionId` + `nextReqId` + `WatchLeaseState`（零 `UserDefaults` 水位）；新增 `10s` 代次绑定本地看门狗防 `sendMessage` 吞回调卡死单飞；进入 `.requesting` 清除旧租约计时器与健康状态；计划续租绕过 3s 节流；首帧提前激活后断流亦走 `.terminating`；拒绝半标识快照；延迟 `.live` 回复与去重快照仅允许降级 `scanHealthy`（禁止把 `false` 覆写回 `true`）。
+  - `Tests`: `Tests/WatchWatchCoreTests/RelayEndpointPlanTests.swift` 补齐 `RelayWatchSessionGate`（重启、预停止、跨会话隔离、切表、退役环淘汰）、`scan_ok`/`last_scan_age_sec` 编解码与缺省兼容、`scanHealthy == false` 覆盖 Live 测试（`27/27` Release 单测通过）。
+- **涉及核心文件**：`Sources/WatchWatchCore/Protocol.swift`、`Sources/WatchWatchServer/main.swift`、`WatchWatchApp/iOS/RelayService.swift`、`WatchWatchApp/Watch/WatchSessionReceiver.swift`、`Tests/WatchWatchCoreTests/RelayEndpointPlanTests.swift`（UI 未改动，`WatchWatch.xcodeproj/project.pbxproj` 保持匿名干净）。
+- **验证情况**：
+  - `artifact_verified`：最终 `G1` **`WATCHWATCH_G1=PASS`**（`.test-artifacts/g1-1plus2-final.log`：`27/27` Release 单测 `0.965s`、`HAPPY_EYEBALLS 162.9ms`、Watch 零密钥、Gate 4 隔离、TLS Pin E2E、Xcode iOS+Watch 模拟器构建通过；保留既有的 `RelayService.swift:717` `UIApplication.shared` 隔离警告）；`RV` 3 片×3 轮止损（`core+server` R3 **`APPROVE`**；`ios`/`watch` R3 最后 4 处细节已按源码核实修完并过最终 `G1`，未开 R4，未补自动注入 UIKit 前台超时测试）。
+  - `runtime_verified`：Mac `watchwatch-server`（`PID 58190`，`*:47822`，TLS，`scenario=local`）已用新二进制重启并经 TLS 帧探针实测验证 `hb` (`last_scan_age_sec:21, scan_ok:false`) → `snapshot` (`last_scan_age_sec:0, scan_ok:true`) 与新断连日志格式；`CAP` 模拟器矩阵见收尾结果（`17/17`）。
+  - `user_verified`：`unverified`（用户出门，本次明确要求不做实机测试，待回来后重装双端真机验收）。
+
+### [2026-12-27] Watch 4 态连接 HUD、3 档同步模式、轻心跳 hb 协商与 P1b 规则加固
+- **变更摘要**：
+  - `Added`: `Sources/WatchWatchCore/Protocol.swift` 新增 `WatchSyncMode`（`eco` / `balanced 6s` 默认 / `turbo 3s` 标高耗电）、`WatchConnectionHUDState`、`WatchStreamPolicy`、`WatchRetryState`（`3s×6 → 20s` 单飞重连，仅新 `snapshot` 重置）、轻量 `HeartbeatMessage`（`{"v":2,"type":"hb",...}`）及零敏感 `stream_id` / `effective_hb_sec` / `stream_active` / `dropped` 契约；`SnapshotEnvelope` 增可选 `effective_hb_sec` 协商确认。
+  - `Changed`: `Sources/WatchWatchServer/main.swift` 按连接 opt-in 发轻心跳（`ContinuousClock` 计时、不涨 `seq`、不写 `server-seq.json`、快照后自动抑冗余、上报真实 `seq`），并将 `tick` 改 `1s`（扫描仍 `2s`）；以 `minScanGenPerClient` 修复并发 `resume` 饿死与预连接旧扫描误推送。
+  - `Changed`: `WatchWatchApp/iOS/RelayService.swift` 透传 `stream_id` 与 `heartbeat_sec`、轻心跳零写盘/零 `updateApplicationContext`、发送报错仅标 `lastTransientError` 不开第二重连循环、支持 `lastSeenWatchStreamId` 水位线（拒旧 ID/拒无 ID 延迟控制帧/同 ID 幂等/新 ID 淘汰旧波次/前停止推进水位线）、独立 18s 租约任务跨前后台切换保期、断线先按原 ID 完成队列再退役。
+  - `Changed`: `WatchWatchApp/Watch/WatchSessionReceiver.swift` 切 `ContinuousClock` 单调时钟、固定 `leaseExpiresAt`（`hb` 不顺延，18→20s 计划空档显黄点）、严格单飞与模式切换排队、预答复终止态与过期 ID 退役、所有带 `stream_id` 帧先校验再应用；`OfficeMainView.swift` 落地 H2 拍板的方案 A 左置 4 态底栏 HUD（`1pt` 竖分隔线 + `9pt .semibold` 等宽秒数 + `.fixedSize()` 修真实裁切 Bug）与第 3 页子菜单 `SyncSettingsView`（`同步与时间` 仅 3 档，2 行脚注）。
+  - `Tests / CAP`: `RelayEndpointPlanTests.swift` 增 `hb` 判别/协商夹紧/Echo 兜底/`3s×6 → 20s` 升级断言（`25/25` 通过）；`capture-ui-matrix.sh` 增 `10a..10d` 4 态 HUD 与 `11_sync_settings`（`16/16` 截图、`matrix_sync_hud.png`）。
+  - `Skill（独立仓）`: `app-delivery-framework-skill`（`443be36`）将 `P1b` 改为「出 `H2` 预览图即必跑」客观触发并新增 `scripts/check-h2-ready.py`；`art-review-skill`（`e63ac96`）补 `-C "$EMPTY_CWD"` 与 `--skip-git-repo-check` 并透出失败日志。
+- **验证情况**：
+  - `artifact_verified`：`G1` R5 **`WATCHWATCH_G1=PASS`**（`25/25` Release 单测 `0.883s` + `HAPPY_EYEBALLS 161.8ms` + Watch 零密钥 + Gate 4 + TLS Pin E2E + Xcode 双端模拟器编译）；`P1b` **`VERDICT: PASS`**（`p1b-hud-sync-review.txt`）；`CR` R2 **`VERDICT: PASS`**（`cr-sync-hud-r2.txt`，0 缺陷；R1 误报 `10b` 左移 `16px` 已被实测 `divider_x=164..165` 驳回并经垂直叠图复核撤销）；`RV` R1–R3（3 轮止损：`server` **`APPROVE`**；`ios`/`watch` R3 余下的 8 条边界已修并过 `G1` R5，未开 R4）。
+  - `runtime_verified`：`CAP` R2 **`WATCHWATCH_CAP=PASS`**（16/16 截图，首轮发现并修复 `1/3/2` 横裁 Bug）；Mac `47822` 重启与双端真机重装见本次收尾。
+  - `user_verified`：待真机实测 4 态指示、3 档切换、`18→20s` 空档与续航（`overall: unverified`）。
+
+### [2026-12-27] 升级为 Watch 亮屏 18s 连续实时流 + 修复 7007 / 服务端旧缓存 / 首帧卡死 + Skill H1 加固
+- **变更摘要**：
+  - `Changed`: 按用户确认的 `P0/H1` 将 iPhone 后台唤醒从“收 1 帧即断”改为 **18s 有界实时流窗口**（`RelayService.swift`：`watchStreamWindowSeconds = 18.0`，前台切后台有刷新等待者时跳过 grace 直归刷新任务，重叠续期轮换新后台任务 ID；收到 Watch `stop` 立即断连并释放后台任务）。
+  - `Changed`: `WatchSessionReceiver.swift` 新增 `sessionReachabilityDidChange`、8s 等待超时、仅新抬腕重置的 `7007` 单次自动重试、息屏重置代际/节流并发 `stop`、亮屏 20s 续期定时器；`OfficeMainView.swift` 将 `同步状态` 改为常驻行修复 `NavigationStack` 首帧卡死；`Protocol.swift` 新增 `stopAction`/`stopped`；`RelayStatusView.swift` 更新说明文案。
+  - `Fixed`: `Sources/WatchWatchServer/main.swift` 重连/`resume` 强制新扫描（`forcePushAfterScan` + `pendingRescanAfterScan`），`scripts/run-lan-server.sh` 默认 `COALESCE=2`（本机 `47822` 已切换 `coalesce=2s` 重启）。
+  - `Skill（独立仓）`: `../app-delivery-framework-skill` 的 `SKILL.md` 强化 `P0/H1` 高影响默认值必停与 `RV` 核验前置契约；`packs/connectivity/jacobin-connectivity-review/SKILL.md` 增加“单次拉取 vs 持续流式推送”审查项（`check_skills.py` `G1=PASS`）。
+- **验证情况**：
+  - `artifact_verified`：见本轮 `G1`/`CAP`（11/11）/`CR`（`VERDICT: PASS`，仅记既有 `DEMO` 角标微重叠）/`RV` R1–R3（R3 止损后补齐 `session.isReachable` 主线程二次校验与续期轮换新后台任务 ID，未开 R4；遗留 1 条 Medium Follow-up：服务端持续并发 `resume` 时按客户端跟踪新鲜度防饿死）；`check_skills.py` `G1=PASS`。
+  - `runtime_verified`：Mac `47822` `coalesce=2s` 已上线；双端真机安装结果见本次收尾。
+  - `user_verified`：待真机实测连续实时流、息屏 `stop` 与 4G+Tailscale。
+
+### [2026-12-27] 第 1 档连接保鲜：Watch 反向叫醒 iPhone + 20s 后台缓冲 + Swift 6 隔离加固
+- **变更摘要**：
+  - `Added`: `Sources/WatchWatchCore/Protocol.swift` 新增零敏感 `WatchRefreshStatus` / `WatchRefreshProtocol`（无 `errorText`、无 IP/密钥）、`WatchReplyBox`（`NSLock` 单次回复）与 `WatchRefreshQueue`（代际防过期误杀）；`WatchWatchRelayApp.swift` 新增 `RelayAppDelegate` 在 `didFinishLaunchingWithOptions` 预初始化 `RelayService.shared`。
+  - `Changed`: `RelayService.swift` 支持后台冷启动识别（`applicationState == .background` 不起常驻连接）、20s `beginBackgroundTask` 宽限缓冲（到期或被拒立即收拢传输）、6s 有界单次刷新（`LAN/USB/Tailscale/同指纹 Bonjour`），修复竞速候选 `.waiting` 立即 kill 误判及宽限期掉线未清 `isConnected`；`WatchSessionReceiver.swift` 在抬腕激活与 `WCSession` 激活完成时触发反向叫醒（3s 节流 + `refreshRequestGeneration` 前置于摘要应用，`-wwDemoSnapshot`/`-wwLoungeDemo` 跳过）；`OfficeMainView.swift` 在 `statsPage` 增加「立即刷新」与状态行；`RelayStatusView.swift` 同步说明文案。
+  - `Fixed`: 修复 `WatchSessionReceiver.requestRefreshFromPhone` 闭包继承 `@MainActor` 导致的 Swift 6 `SIGTRAP` 崩溃（`WatchWatchWatch-2026-12-27-064243.ips`），将 `sendMessage` 与 `beginBackgroundTask` 统一收进 `nonisolated` 静态函数并扩展 `scripts/check-watchwatch.sh` Gate 4（同步修多行函数签名与精确 `.receive(minimumIncompleteLength:`）。
+  - `Tests`: `Tests/WatchWatchCoreTests/RelayEndpointPlanTests.swift` 新增零敏感往返、单调缓存保护及 `WatchRefreshQueue` / `WatchReplyBox` 代际与单次回复单测（23/23 通过）。
+- **验证情况**：
+  - `artifact_verified`：`WATCHWATCH_G1=PASS`（23/23 Release 单测 + 服务端 + `zero-reinit` + 扩展 Gate 4 + TLS Pin + Xcode 模拟器编译）；`RELEASE_SIM_BUILD=PASS`；`CR`（`cr-reverse-wake.txt`）`VERDICT: PASS`（0 缺陷）；`RV` 跑满 3 轮止损（R1–R2 4 项阻断与 Watch 顺序项已修，R3 最后 1 项拒绝后台时间保护已补 12 行并重跑 `G1`/`Release` 编译，未开 R4；遗留 1 条 Medium 备注：可注入 UIKit task/timeout 测试替身）。
+  - `runtime_verified`：`WATCHWATCH_CAP=PASS`（11/11 模拟器截图首轮全过，零新增 Watch 崩溃）。
+  - `user_verified`：待真机实测（锁屏 2 分钟 / 切微信 2 分钟 / 出门 4G+Tailscale 后台挂起抬腕唤醒，以及确认 iOS 后台被唤醒时本地网络与 Tailscale 访问权限/耗时）。
+- **下一步**：推真机验收 3 个后台唤醒场景（未按指令不提交/推送）；若未来上 TestFlight 需要强杀/离线提醒，再叠加 APNs / Live Activity。
 
 ### [2026-12-27] 下班休息区（纯列表）、工作模式切换、可配阈值与重随外观
 - **变更摘要**：
