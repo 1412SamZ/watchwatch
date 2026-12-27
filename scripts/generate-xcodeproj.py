@@ -36,9 +36,17 @@ def main():
     parser = argparse.ArgumentParser(description="Generate WatchWatch.xcodeproj (iOS relay + watchOS display).")
     parser.add_argument("--team-id", default=None, help="Apple Developer Team ID (switches both targets to Automatic signing for real devices)")
     parser.add_argument("--bundle-prefix", default="com.local.watchwatch", help="Base Bundle ID prefix (Watch uses <prefix>.watchkitapp)")
+    parser.add_argument("--version", default="1.0.0", help="Marketing version (CFBundleShortVersionString)")
+    parser.add_argument("--build", default="1", help="Build number (CFBundleVersion)")
     args = parser.parse_args()
 
     bundle_prefix = validate_bundle_prefix(args.bundle_prefix)
+    marketing_version = args.version.strip()
+    build_number = args.build.strip()
+    if not re.fullmatch(r"\d+(\.\d+){1,2}", marketing_version):
+        raise SystemExit(f"ERROR: invalid --version '{marketing_version}' (expected e.g. 1.0.0)")
+    if not re.fullmatch(r"\d+", build_number):
+        raise SystemExit(f"ERROR: invalid --build '{build_number}' (expected positive integer)")
     ios_bundle_id = bundle_prefix
     watch_bundle_id = f"{bundle_prefix}.watchkitapp"
     team_id = args.team_id.strip() if args.team_id else None
@@ -106,7 +114,11 @@ def main():
         watch_src_refs.append((f.name, r))
 
     ios_plist_ref = register_file("ios:Info.plist", "WatchWatchApp/iOS/Info.plist", "text.plist.xml", "Info.plist")
+    ios_assets_ref = register_file("ios:Assets.xcassets", "WatchWatchApp/iOS/Assets.xcassets", "folder.assetcatalog", "Assets.xcassets")
+    ios_privacy_ref = register_file("ios:PrivacyInfo.xcprivacy", "WatchWatchApp/iOS/PrivacyInfo.xcprivacy", "text.plist.xml", "PrivacyInfo.xcprivacy")
     watch_plist_ref = register_file("watch:Info.plist", "WatchWatchApp/Watch/Info.plist", "text.plist.xml", "Info.plist")
+    watch_assets_ref = register_file("watch:Assets.xcassets", "WatchWatchApp/Watch/Assets.xcassets", "folder.assetcatalog", "Assets.xcassets")
+    watch_privacy_ref = register_file("watch:PrivacyInfo.xcprivacy", "WatchWatchApp/Watch/PrivacyInfo.xcprivacy", "text.plist.xml", "PrivacyInfo.xcprivacy")
     sprite_json_ref = register_file("res:sprites.json", "Assets/PixtuoidSprites/sprites.json", "text.json", "sprites.json")
     sprite_lic_ref = register_file("res:LICENSE-pixtuoid-MIT", "Assets/PixtuoidSprites/LICENSE-pixtuoid-MIT", "text", "LICENSE-pixtuoid-MIT")
     chibi_json_ref = register_file("res:characters.json", "Assets/ChibiSprites/characters.json", "text.json", "characters.json")
@@ -136,7 +148,13 @@ def main():
 
     ios_sources_bf = [build_file(f"ios:core:{n}", r) for n, r in core_refs] + [build_file(f"ios:src:{n}", r) for n, r in ios_src_refs]
     watch_sources_bf = [build_file(f"watch:core:{n}", r) for n, r in core_refs if n not in watch_excluded_core] + [build_file(f"watch:src:{n}", r) for n, r in watch_src_refs]
+    ios_res_bf = [
+        build_file("ios:res:assets", ios_assets_ref),
+        build_file("ios:res:privacy", ios_privacy_ref),
+    ]
     watch_res_bf = [
+        build_file("watch:res:assets", watch_assets_ref),
+        build_file("watch:res:privacy", watch_privacy_ref),
         build_file("watch:res:sprites", sprite_json_ref),
         build_file("watch:res:license", sprite_lic_ref),
         build_file("watch:res:chibi", chibi_json_ref),
@@ -147,7 +165,7 @@ def main():
     # Build phases
     add_obj("phase:ios:sources", f"isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ({', '.join(ios_sources_bf)}, ); runOnlyForDeploymentPostprocessing = 0;")
     add_obj("phase:ios:frameworks", "isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;")
-    add_obj("phase:ios:resources", "isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;")
+    add_obj("phase:ios:resources", f"isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ({', '.join(ios_res_bf)}, ); runOnlyForDeploymentPostprocessing = 0;")
     add_obj(
         "phase:ios:embedWatch",
         f'isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = "$(CONTENTS_FOLDER_PATH)/Watch"; dstSubfolderSpec = 16; files = ({embed_watch_bf}, ); name = "Embed Watch Content"; runOnlyForDeploymentPostprocessing = 0;',
@@ -169,8 +187,8 @@ def main():
 
     # Groups
     core_children = ", ".join(r for _, r in core_refs)
-    ios_children = ", ".join([r for _, r in ios_src_refs] + [ios_plist_ref])
-    watch_children = ", ".join([r for _, r in watch_src_refs] + [watch_plist_ref])
+    ios_children = ", ".join([r for _, r in ios_src_refs] + [ios_plist_ref, ios_assets_ref, ios_privacy_ref])
+    watch_children = ", ".join([r for _, r in watch_src_refs] + [watch_plist_ref, watch_assets_ref, watch_privacy_ref])
     res_children = ", ".join([sprite_json_ref, sprite_lic_ref, chibi_json_ref, modular_json_ref] + [r for _, r in dlc_refs])
 
     add_obj("grp:core", f"isa = PBXGroup; children = ({core_children}, ); name = WatchWatchCore; sourceTree = \"<group>\";")
@@ -217,12 +235,13 @@ def main():
 
     ios_common = {
         **signing_settings,
-        "CURRENT_PROJECT_VERSION": "1",
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "CURRENT_PROJECT_VERSION": build_number,
         "GENERATE_INFOPLIST_FILE": "NO",
         "INFOPLIST_FILE": "WatchWatchApp/iOS/Info.plist",
         "IPHONEOS_DEPLOYMENT_TARGET": "18.0",
         "LD_RUNPATH_SEARCH_PATHS": "$(inherited) @executable_path/Frameworks",
-        "MARKETING_VERSION": "0.1.0",
+        "MARKETING_VERSION": marketing_version,
         "PRODUCT_BUNDLE_IDENTIFIER": ios_bundle_id,
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SDKROOT": "iphoneos",
@@ -234,11 +253,12 @@ def main():
 
     watch_common = {
         **signing_settings,
-        "CURRENT_PROJECT_VERSION": "1",
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "CURRENT_PROJECT_VERSION": build_number,
         "GENERATE_INFOPLIST_FILE": "NO",
         "INFOPLIST_FILE": "WatchWatchApp/Watch/Info.plist",
         "LD_RUNPATH_SEARCH_PATHS": "$(inherited) @executable_path/Frameworks",
-        "MARKETING_VERSION": "0.1.0",
+        "MARKETING_VERSION": marketing_version,
         "PRODUCT_BUNDLE_IDENTIFIER": watch_bundle_id,
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SDKROOT": "watchos",

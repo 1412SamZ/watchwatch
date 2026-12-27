@@ -20,7 +20,11 @@
 		FA559307A7DA2B1DBA85D707 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WatchSessionReceiver.swift; path = WatchWatchApp/Watch/WatchSessionReceiver.swift; sourceTree = "<group>";};
 		48465B5CF0D3FBD3E3AC7863 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WatchWatchWatchApp.swift; path = WatchWatchApp/Watch/WatchWatchWatchApp.swift; sourceTree = "<group>";};
 		FA9C3AA7E3CB48084F165923 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = WatchWatchApp/iOS/Info.plist; sourceTree = "<group>";};
+		4FE2550F5D2685CDEE282511 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = WatchWatchApp/iOS/Assets.xcassets; sourceTree = "<group>";};
+		D47A3C3EC9E4194EE0B41D90 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = WatchWatchApp/iOS/PrivacyInfo.xcprivacy; sourceTree = "<group>";};
 		A1083F5AC2F4A27D5FF477E5 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = WatchWatchApp/Watch/Info.plist; sourceTree = "<group>";};
+		9BBACD3911304FCFF672E9A0 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = WatchWatchApp/Watch/Assets.xcassets; sourceTree = "<group>";};
+		A69E995177B66850E689D0AA = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = WatchWatchApp/Watch/PrivacyInfo.xcprivacy; sourceTree = "<group>";};
 		9A9AABFE00BB2AB446D05DFB = {isa = PBXFileReference; lastKnownFileType = text.json; name = sprites.json; path = Assets/PixtuoidSprites/sprites.json; sourceTree = "<group>";};
 		F3177803DA6ECB5C6930F949 = {isa = PBXFileReference; lastKnownFileType = text; name = "LICENSE-pixtuoid-MIT"; path = "Assets/PixtuoidSprites/LICENSE-pixtuoid-MIT"; sourceTree = "<group>";};
 		EAFB00A4ACA5D0B5C563564B = {isa = PBXFileReference; lastKnownFileType = text.json; name = characters.json; path = Assets/ChibiSprites/characters.json; sourceTree = "<group>";};
@@ -48,6 +52,10 @@
 		E444FCFEB62A8AAF60B05F52 = {isa = PBXBuildFile; fileRef = C6F481BA21D7A27920B7CA95;};
 		F59EB7F278E9ED05D97CFA73 = {isa = PBXBuildFile; fileRef = FA559307A7DA2B1DBA85D707;};
 		E639B1501DB2AA16FC90D343 = {isa = PBXBuildFile; fileRef = 48465B5CF0D3FBD3E3AC7863;};
+		873957FF5F3D8B6B2B3D3C41 = {isa = PBXBuildFile; fileRef = 4FE2550F5D2685CDEE282511;};
+		6490683E851C251CB20AA93A = {isa = PBXBuildFile; fileRef = D47A3C3EC9E4194EE0B41D90;};
+		24FFB1200C091255706D3A66 = {isa = PBXBuildFile; fileRef = 9BBACD3911304FCFF672E9A0;};
+		4B8766D2594275D36E117E2B = {isa = PBXBuildFile; fileRef = A69E995177B66850E689D0AA;};
 		EF3FCBA5EC5CB28452A8B35D = {isa = PBXBuildFile; fileRef = 9A9AABFE00BB2AB446D05DFB;};
 		A262281811FDD8DE6DBD5FC6 = {isa = PBXBuildFile; fileRef = F3177803DA6ECB5C6930F949;};
 		BA94AFF5F1F9977090BDE495 = {isa = PBXBuildFile; fileRef = EAFB00A4ACA5D0B5C563564B;};
@@ -56,16 +64,16 @@
 		0BF42754AB5A7AA95D77AFF7 = {isa = PBXBuildFile; fileRef = D8850B178C3272B053286F36; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, );};};
 		E6A7C56A8650FCBA53C5A138 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (D860867205A7F55744CEE3AC, 8A94C8CAA94E1C53BF9970B5, 33ED1003741B337F0C91E87A, FBF2A397526CF7CACA521966, 3705336164FB5D414F2BF2AE, 2212532A0AF6EEF847B23867, E6B458E23C84B3882C62DCCB, CC547D226631A04E0514B7DE, 20D94EF5EF9ADED597D6FD4E, 72E725B9A759BD06EC960DB5, ); runOnlyForDeploymentPostprocessing = 0;};
 		847A40B480BAF42010DB4BC3 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
-		08E5E6AD80B675F9C7344124 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		08E5E6AD80B675F9C7344124 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (873957FF5F3D8B6B2B3D3C41, 6490683E851C251CB20AA93A, ); runOnlyForDeploymentPostprocessing = 0;};
 		575E2506593BDB993541E160 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = "$(CONTENTS_FOLDER_PATH)/Watch"; dstSubfolderSpec = 16; files = (0BF42754AB5A7AA95D77AFF7, ); name = "Embed Watch Content"; runOnlyForDeploymentPostprocessing = 0;};
 		0BDB644EE1C40BAEF731DEBA = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (F76675CA9A142E280BD2A72A, FDA02EF2298631D7835B3194, 767196FDB99D4E365AE76F58, 293EACB22DA8DEC0E2751833, 9937FE8D450A9DDEC7C186E9, 614A8FD484B635196015047F, A6222EC557F5A9D3E5586064, E444FCFEB62A8AAF60B05F52, F59EB7F278E9ED05D97CFA73, E639B1501DB2AA16FC90D343, ); runOnlyForDeploymentPostprocessing = 0;};
 		BE32157B098D4126AD36A149 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
-		1A4D89473DC999D12B8DBDDB = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (EF3FCBA5EC5CB28452A8B35D, A262281811FDD8DE6DBD5FC6, BA94AFF5F1F9977090BDE495, A03E65E6D707271F4FC6ED92, 1568322EB5E109762F80A541, ); runOnlyForDeploymentPostprocessing = 0;};
+		1A4D89473DC999D12B8DBDDB = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (24FFB1200C091255706D3A66, 4B8766D2594275D36E117E2B, EF3FCBA5EC5CB28452A8B35D, A262281811FDD8DE6DBD5FC6, BA94AFF5F1F9977090BDE495, A03E65E6D707271F4FC6ED92, 1568322EB5E109762F80A541, ); runOnlyForDeploymentPostprocessing = 0;};
 		2F4D35EDA25CC78A505378A4 = {isa = PBXContainerItemProxy; containerPortal = 6FFC051A2B726EFDDAD78EFC; proxyType = 1; remoteGlobalIDString = AE783D2D477B059DA6BB141D; remoteInfo = WatchWatchWatch;};
 		7C253B0BEFFF615877598EC9 = {isa = PBXTargetDependency; target = AE783D2D477B059DA6BB141D; targetProxy = 2F4D35EDA25CC78A505378A4;};
 		3710DCCB42D4EC6B18BA221C = {isa = PBXGroup; children = (4BCC302760B15D764C536046, 6104F410834569B67F3EB0D0, CCE8A2E04F81F321C3739451, DBF5E6CFF30194EF061B09CE, 6EC28A76D4446F592E58B4E4, D84D7159705AB4F29EBC19B4, 4A9E6EC16EB3587CC9B48521, ); name = WatchWatchCore; sourceTree = "<group>";};
-		2E2EDF16519211E54E9DBA84 = {isa = PBXGroup; children = (08A132DA5C719B8D322F7CE4, B3283C87BD36BB73618E6CB9, 78A4C477153C3DF17DF458C7, FA9C3AA7E3CB48084F165923, ); name = iOS; sourceTree = "<group>";};
-		80DDE740D6C12AD656744455 = {isa = PBXGroup; children = (804594578AEA4F48FC95C030, C6F481BA21D7A27920B7CA95, FA559307A7DA2B1DBA85D707, 48465B5CF0D3FBD3E3AC7863, A1083F5AC2F4A27D5FF477E5, ); name = Watch; sourceTree = "<group>";};
+		2E2EDF16519211E54E9DBA84 = {isa = PBXGroup; children = (08A132DA5C719B8D322F7CE4, B3283C87BD36BB73618E6CB9, 78A4C477153C3DF17DF458C7, FA9C3AA7E3CB48084F165923, 4FE2550F5D2685CDEE282511, D47A3C3EC9E4194EE0B41D90, ); name = iOS; sourceTree = "<group>";};
+		80DDE740D6C12AD656744455 = {isa = PBXGroup; children = (804594578AEA4F48FC95C030, C6F481BA21D7A27920B7CA95, FA559307A7DA2B1DBA85D707, 48465B5CF0D3FBD3E3AC7863, A1083F5AC2F4A27D5FF477E5, 9BBACD3911304FCFF672E9A0, A69E995177B66850E689D0AA, ); name = Watch; sourceTree = "<group>";};
 		791FFC97E5D623A19957D42A = {isa = PBXGroup; children = (9A9AABFE00BB2AB446D05DFB, F3177803DA6ECB5C6930F949, EAFB00A4ACA5D0B5C563564B, CC1ABE668D0BE4E9AAA94AEA, DE9726A9E707A2EBD04447A4, ); name = PixtuoidSprites; sourceTree = "<group>";};
 		4646E99BB89666BA73C24DC5 = {isa = PBXGroup; children = (698CD1C44F06ABF38FB952F3, D8850B178C3272B053286F36, ); name = Products; sourceTree = "<group>";};
 		7D157DF870C9CEA7140DAECF = {isa = PBXGroup; children = (3710DCCB42D4EC6B18BA221C, 2E2EDF16519211E54E9DBA84, 80DDE740D6C12AD656744455, 791FFC97E5D623A19957D42A, 4646E99BB89666BA73C24DC5, ); sourceTree = "<group>";};
@@ -105,12 +113,13 @@
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = WatchWatchApp/iOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.watchwatch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -124,12 +133,13 @@
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = WatchWatchApp/iOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.watchwatch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -143,11 +153,12 @@
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = WatchWatchApp/Watch/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.watchwatch.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -164,11 +175,12 @@
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = WatchWatchApp/Watch/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.watchwatch.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;

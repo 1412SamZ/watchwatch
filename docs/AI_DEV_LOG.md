@@ -21,13 +21,12 @@
 - **关键 ADR**：内存导入 PKCS#12（避钥匙串弹窗与 ~20ms IPC）；Happy Eyeballs `+150ms` 并发竞速；活跃 WAL 禁 `immutable=1`；`NW*`/`WCSession.sendMessage`/`beginBackgroundTask` 回调须在 `nonisolated` 函数（Gate 4 守卫）。
 
 ## 3. 当前状态与待办
-- **进度**：核心三端联调、`37×44` 模块化角色 + 16 DLC + 下班休息区、`iPhone↔Watch` 4 通路精简、Mac 压测模拟器与三端 `FlightLog`、Watch `B3` 重复 `stop_send` 修复（真机短窗 `dup_stops=0 / err=0`）与模拟端 3 项压测缺陷修复均已完成；本机 `47822` 运行新 Release 二进制（`PID 1986`，`seq=1319`，`scan_ok=True`）。
+- **进度**：双端已装 Release 包、外部 TestFlight `1.0.0 (1)` 工程准备完成（图标、`PrivacyInfo`、出口合规、`.xcarchive` 结构校验全过），原生 macOS 菜单栏 App `WatchWatch.app` 已装入 `/Applications/WatchWatch.app` 并监听 `47821`（旧压测 `47822`/`47829` 已停）。
 - **待办**：
-  - [ ] 真机长窗实测：`18s` 租约轮换、`Wi-Fi` 切换、`Eco/Balanced/Turbo` 切档与 `freeze` 异常橙点（`user_verified`）
-  - [ ] 切换双端为 `Release` 构建并测 `Power Profiler` 耗电（`%/h`）与 30m 稳定性
-  - [ ] 把 `Int.max` 污染 `server-seq.json` 恢复与 `64KB` 裁剪兜底固化为常驻单测/压测用例
-  - [ ] 按需跟进自定义「捏人」编辑 UI 及历史 `RV` 非阻塞备注（见归档文档）
-- **阻塞**：双端仍为 Debug 构建，真实续航数据未采（`needs_measurement`）。
+  - [ ] 付费账号在 Xcode Organizer Archive 上传 TestFlight `1.0.0 (1)` 并提交外部 Beta 审核（需 `Apple Distribution` 与 Mac `Developer ID` 公证）
+  - [ ] 双端 Release 与 Mac 菜单栏弹窗 `user_verified` + 真实续航（`%/h`）采集
+  - [ ] 补齐 `Int.max` 坏 `server-seq.json`、`64KB` 裁剪兜底、`TLSIdentityManager` 事务回滚与 `send_err` 模式切换常驻单测
+- **阻塞**：本地暂无 `Apple Distribution` / `Developer ID` 证书（外部测试者运行未公证包需 `xattr` 去隔离）。
 
 ## 4. 高价值避坑（Gotchas）
 - **`Network.framework` `nw_association` ~60s TTL**：短突发连接后 `1.5–10s` `footprint` 线性涨（`4.8→20MB`）属系统延迟回收，须静置 `≥65s` + `heap -s` 对照，切勿误判为永久泄漏。
@@ -36,14 +35,24 @@
 - **iOS 无头唤醒 `applicationState`**：后台拉起时可能是 `.inactive` 或 `.active`（`bgRemainSec() != nil`），靠 `isEffectivelyInBackground` 统一识别。
 - **Mac `watchwatch-server` 序列号/帧上限**：外部 `resume` 限 `1e12`、持久化坏值（`> Int.max - 1e9`）重置回 `0`、自增守 `Int.max`；出站限 `maxLineBytes - 1024`。
 - **调试快照防竞态**：`-wwDemoSnapshot` 必须停用 `activateWatchConnectivity()`。
-- **真机签名不污染仓库**：用 `xcodebuild` 命令行覆盖 `DEVELOPMENT_TEAM` 与 bundle ID，勿改 `project.pbxproj`。
+- **真机签名不污染仓库**：用 `python3 scripts/generate-xcodeproj.py --team-id ... --bundle-prefix ...` 配合 `trap 'git checkout -- WatchWatch.xcodeproj/project.pbxproj' EXIT` 构建并 `devicectl` 分推双端（侧载 Watch 包卸载后无法从 iPhone Watch App 重下发，须直接 `devicectl` 推）。
+- **iOS 27.2 `isWatchAppInstalled` 瞬态/卡死 `false`**：Watch `unreachable` 后单次 `inst=0` 曾永久 `retireCurrentSession()`（`00:24:53.600`）；须经 `WatchIdentityGuard` 仅在真实 `!isPaired` 或 `watchDirectoryURL.path` 变化时退休会话。
 
 ## 5. 最近变更记录（倒序，更早见归档）
 
-### [2026-12-27] 精简框架仓至 11.6KB（1/13.4）并清理业务仓 G1 重复构建与旧误判报告
-- `Skill（独立仓）`: `../app-delivery-framework-skill` `main` @ `095e61f`（`.md` `155KB → 11.6KB`、`L0/L1/L2` 分档、合并 `scripts/check.py`、删 `android-automotive`、`27/27` 单测通过）。
-- `Changed`: `scripts/check-watchwatch.sh` `[2/5]` 仅在可执行文件缺失时重编，消除与 `[1/5] swift test -c release` 的重复 Release 构建；`.test-artifacts/t1b-run/` 旧报告标 `SUPERSEDED`；本文档无损归档历史至 `docs/archive/AI_DEV_LOG-2026-12.md`。
+### [2026-12-28] 外部 TestFlight 1.0.0 准备与原生 macOS 菜单栏 App
+- `Added`: `scripts/build-app-icons.py`（1024×1024 RGB 像素图标）、双端 `Assets.xcassets` + `PrivacyInfo.xcprivacy`（`CA92.1`）、`ITSAppUsesNonExemptEncryption=false`、`README.md`、`scripts/package-mac-server.sh`、`Sources/WatchWatchMac/{TLSIdentityManager,MacServerController,WatchWatchMacApp}.swift`、`scripts/build-mac-app.sh`。
+- `Changed`: `Package.swift` 新增 `WatchWatchMac`；`main.swift` 支持 `--tls-password-file`；`generate-xcodeproj.py` 接入图标/隐私与 `--version/--build`（默认 `1.0.0/1`）；`run-lan-server.sh` 支持 `WW_SERVER_BIN`；省电模式页脚文案区分。
+- `Verified`: `G1 --with-xcode` `PASS`（`32/32`）、无签名 `.xcarchive` 校验全过、`WatchWatch.app` 烟雾测试 `R3b` `PASS`（`HAS_PASS_FILE=YES`、无孤儿）、`Codex RV` R3 `APPROVE`。
 
-### [2026-12-27] 修复模拟端压测命中 3 项缺陷并证伪永久内存泄漏
-- `Fixed`: `Sources/WatchWatchServer/main.swift`（分离 `maxResumeSeq=1e12` / `maxPersistedSeq=Int.max-1e9` / `seq<Int.max` 防 `SIGTRAP` 与冻结；64KB 出站二分裁剪与兜底 + `sessionId<=256B`；`[weak conn]` 与 `stateUpdateHandler=nil`）；`Sources/WatchWatchCore/LocalAgentScanner.swift`（`String(decoding:as:UTF8.self)` 修中文跨 `16KB/256KB` 丢记录）；`Tests/WatchWatchCoreTests/LocalAgentScannerTests.swift`（`3×3` UTF-8 回归测试）。
-- `Verified`: `G1` R3 `PASS`（`31/31`）、`Codex RV` R3 `APPROVE`、`T1` `14/14`（R1）、`T1b` R3 `8/8`、`Core` R3 全过、4 极端边界 `PASS`；`47822` 已重启至 `PID 1986`。
+### [2026-12-28] AOD 展示态、防误杀 `app_uninstalled`、Release 文案/去 Turbo 与连接逻辑瘦身
+- `Added / Changed / Fixed`:
+  - `Sources/WatchWatchCore/Protocol.swift`：`WatchPresentationPhase`（4 态 + 18 个去重可爱唤醒词循环）、`WatchIdentityGuard`、`WatchContextRetryBudget`；移除 `WatchSyncMode.turbo`（`"turbo"` 自动回落 `.balanced`）；`WatchRefreshQueue` 改为单槽保留 `generation`。
+  - `WatchWatchApp/Watch/{OfficeMainView,WatchSessionReceiver}.swift`：接入 `isLuminanceReduced` 4 态过渡、`beginWakingPhase` 恢复 `lifecycleTimer`、合并 `finishWake(_:)` 与 `failSyncReply(...)`、`send_err` 补齐 `pendingModeRefresh` 消费。
+  - `WatchWatchApp/iOS/{RelayService,RelayStatusView}.swift`：接入 `WatchIdentityGuard` 与 `7006` 有界合并补推、回前台存活分支重开 `startPingLoop()`、清冗余清理与 `startingNewStream`；Release 文案去黑话，`诊断与调试` / `渲染功耗模式` / `DEMO` / `seq` 收进 `#if DEBUG`。
+  - `Tests/WatchWatchCoreTests/{WatchWatchCoreTests,RelayEndpointPlanTests}.swift`：补 `WatchIdentityGuard` + `RelayWatchSessionGate`、`onSceneActivated`、`WatchContextRetryBudget`、`WatchSyncMode`/唤醒词与单槽队列回归用例。
+- `Verified`: 10min 真机压测（W1 `120/120`、W2 `5/5`、W3 `5/5`、W4 `8/8`、`watchdogs=0`）；修复后 `EA0C31E3` 真机 `ctx_tx=14/14`（`ctx_err=0`）、7 轮抬落腕无误拉黑；终版 `G1` R2 `PASS`（`32/32`、`0.909s`）、`Codex RV` R2 `APPROVE`、`DEVICE_RELEASE_BUILD=PASS`、双端 Release 已重装（`PBXPROJ_CLEAN=YES`）。
+
+### [2026-12-27] 框架精简与模拟端压测修复（详录见归档及 commit `04a2f7e`）
+- `Skill（独立仓）`: `../app-delivery-framework-skill` `main` @ `095e61f`（`.md` `155KB → 11.6KB`、`L0/L1/L2`、`27/27` 单测）；`G1` 去重重复构建，旧 `t1b-run` 报告标 `SUPERSEDED`。
+- `Fixed`: `main.swift`（`maxResumeSeq=1e12` / 坏 `seq` 重置 / `64KB` 出站裁剪 + `sessionId<=256B`）、`LocalAgentScanner.swift`（UTF-8 跨块容错 + `3×3` 单测）；`G1` R3 `PASS`、`RV` R3 `APPROVE`。
