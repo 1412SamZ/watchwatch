@@ -191,12 +191,21 @@ final class WatchWatchServer: @unchecked Sendable {
         return nil
     }
 
+    private static let maxResumeSeq: Int = 1_000_000_000_000
+    private static let maxPersistedSeq: Int = Int.max - 1_000_000_000
+    private static let maxOutboundLineBytes: Int = WatchWatchProtocol.maxLineBytes - 1_024
+
     private static func loadPersistedSeq(path: String?, sessionId: String) -> Int {
         guard let path, let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
-              let map = try? JSONDecoder().decode([String: Int].self, from: data) else {
+              let map = try? JSONDecoder().decode([String: Int].self, from: data),
+              let raw = map[sessionId] else {
             return 0
         }
-        return max(0, map[sessionId] ?? 0)
+        if raw < 0 || raw > maxPersistedSeq {
+            fputs("SERVER WARN: ignoring poisoned persisted seq (out of safe range); resetting to 0\n", stderr)
+            return 0
+        }
+        return raw
     }
 
     private func persistSeqIfConfigured() {
@@ -207,7 +216,8 @@ final class WatchWatchServer: @unchecked Sendable {
            let existing = try? JSONDecoder().decode([String: Int].self, from: data) {
             map = existing
         }
-        if (map[cfg.sessionId] ?? 0) < seq {
+        let existingSeq = map[cfg.sessionId] ?? 0
+        if existingSeq < seq || existingSeq < 0 || existingSeq > Self.maxPersistedSeq {
             map[cfg.sessionId] = seq
             let dir = url.deletingLastPathComponent()
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -218,6 +228,10 @@ final class WatchWatchServer: @unchecked Sendable {
     }
 
     func start() throws {
+        guard cfg.sessionId.utf8.count <= 256 else {
+            fputs("ERROR: --session-id exceeds 256 UTF-8 bytes\n", stderr)
+            exit(1)
+        }
         let tcp = NWProtocolTCP.Options()
         tcp.enableKeepalive = true
         tcp.keepaliveIdle = 30
@@ -285,8 +299,8 @@ final class WatchWatchServer: @unchecked Sendable {
         recvBuffers[id] = Data()
         sentPerConn[id] = 0
 
-        conn.stateUpdateHandler = { [weak self] state in
-            guard let self else { return }
+        conn.stateUpdateHandler = { [weak self, weak conn] state in
+            guard let self, let conn else { return }
             switch state {
             case .ready:
                 guard self.connections[id] === conn else { return }
@@ -317,6 +331,7 @@ final class WatchWatchServer: @unchecked Sendable {
 
     private func cleanupConnection(_ conn: NWConnection, id: ObjectIdentifier, closeReason: String) {
         guard connections[id] === conn else { return }
+        conn.stateUpdateHandler = nil
         let hadReady = connHadReady.remove(id) != nil
         let sent = sentPerConn.removeValue(forKey: id) ?? 0
         queuedSendPerConn.removeValue(forKey: id)
@@ -338,8 +353,9 @@ final class WatchWatchServer: @unchecked Sendable {
 
     private func receiveLine(_ conn: NWConnection) {
         let id = ObjectIdentifier(conn)
-        conn.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] data, _, isComplete, error in
-            guard let self else { return }
+        conn.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self, weak conn] data, _, isComplete, error in
+            guard let self, let conn else { return }
+            guard self.connections[id] === conn else { return }
             if let data, !data.isEmpty {
                 var buf = self.recvBuffers[id] ?? Data()
                 buf.append(data)
@@ -382,6 +398,14 @@ final class WatchWatchServer: @unchecked Sendable {
             print("CLIENT RESUME \(id) session=\(req.sessionId ?? "nil") last_seq=\(req.lastSeq) server_seq=\(seq) hb=\(negotiatedHb.map(String.init) ?? "off")")
             fflush(stdout)
             flightLog?.log("resume_rx", seq: req.lastSeq, hb: negotiatedHb, extra: "srv=\(seq)")
+            if req.sessionId == cfg.sessionId && req.lastSeq > Self.maxResumeSeq {
+                fputs("CLIENT WARN \(id): rejected out-of-range last_seq (exceeds \(Self.maxResumeSeq))\n", stderr)
+                flightLog?.log("resume_rej", hb: negotiatedHb, reason: "seq_range", extra: "srv=\(seq)")
+                if let negotiatedHb {
+                    sendHeartbeat(to: conn, id: id, effectiveHbSec: negotiatedHb)
+                }
+                return
+            }
             if req.sessionId == cfg.sessionId && req.lastSeq >= seq {
                 // Fast-forward monotonically so restarting the server never stalls the client on ignoredStale.
                 let jumped = req.lastSeq > seq
@@ -657,9 +681,14 @@ final class WatchWatchServer: @unchecked Sendable {
             scanOk: health.ok
         )
         guard let line = try? perClientEnvelope.encodeLine() else { return }
+        guard line.count <= WatchWatchProtocol.maxLineBytes else {
+            fputs("SERVER ERR: dropping outbound snapshot (\(line.count)B > \(WatchWatchProtocol.maxLineBytes)B)\n", stderr)
+            flightLog?.log("snap_drop", seq: perClientEnvelope.seq, reason: "oversize", extra: "b=\(line.count)")
+            return
+        }
         lastFrameSentPerConn[id] = now
-        conn.send(content: line, completion: .contentProcessed { [weak self] err in
-            guard let self else { return }
+        conn.send(content: line, completion: .contentProcessed { [weak self, weak conn] err in
+            guard let self, let conn else { return }
             if let err {
                 print("SEND ERR \(id): \(err)")
                 return
@@ -719,21 +748,68 @@ final class WatchWatchServer: @unchecked Sendable {
     }
 
     private func makeEnvelope(agents: [AgentSnapshot], advanceSeq: Bool) -> SnapshotEnvelope {
-        if advanceSeq {
+        if advanceSeq && seq < Int.max {
             seq += 1
             persistSeqIfConfigured()
         }
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        let machine = MachineInfo(name: cfg.machineName, os: .macos)
         let totalTokens = agents.reduce(0) { $0 + $1.tokens }
         let totalCalls = agents.reduce(0) { $0 + $1.toolCalls }
-        return SnapshotEnvelope(
+        let today = TodaySummary(day: "2026-12-25", tokens: totalTokens, toolCalls: totalCalls)
+        let clampedSeq = max(1, seq)
+        let candidate = SnapshotEnvelope(
             sessionId: cfg.sessionId,
-            seq: max(1, seq),
+            seq: clampedSeq,
             nowMs: nowMs,
-            machine: MachineInfo(name: cfg.machineName, os: .macos),
+            machine: machine,
             agents: agents,
-            today: TodaySummary(day: "2026-12-25", tokens: totalTokens, toolCalls: totalCalls)
+            today: today
         )
+        if let encoded = try? candidate.encodeLine(), encoded.count <= Self.maxOutboundLineBytes {
+            return candidate
+        }
+        // Keep outbound JSONL frames strictly within RelayService's 64KB line cap by prioritizing active alerts.
+        let ordered = agents.sorted { a, b in
+            if a.activity.state.priorityRank != b.activity.state.priorityRank {
+                return a.activity.state.priorityRank < b.activity.state.priorityRank
+            }
+            return a.stateSinceMs > b.stateSinceMs
+        }
+        var lo = 0
+        var hi = ordered.count
+        var best: SnapshotEnvelope?
+        while lo <= hi {
+            let mid = (lo + hi) / 2
+            let trial = SnapshotEnvelope(
+                sessionId: cfg.sessionId,
+                seq: clampedSeq,
+                nowMs: nowMs,
+                machine: machine,
+                agents: Array(ordered.prefix(mid)),
+                today: today
+            )
+            if let line = try? trial.encodeLine(), line.count <= Self.maxOutboundLineBytes {
+                best = trial
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+        if let best {
+            fputs("SERVER WARN: trimmed outbound snapshot from \(agents.count) to \(best.agents.count) agents to stay within \(Self.maxOutboundLineBytes)B\n", stderr)
+            return best
+        }
+        // Even an empty snapshot exceeded the budget (e.g. extreme machineName); emit a minimal safe fallback.
+        let safeMachine = MachineInfo(name: String(cfg.machineName.prefix(64)), os: .macos)
+        let fallback = SnapshotEnvelope(sessionId: cfg.sessionId, seq: clampedSeq, nowMs: nowMs, machine: safeMachine, agents: [], today: today)
+        if let line = try? fallback.encodeLine(), line.count <= Self.maxOutboundLineBytes {
+            fputs("SERVER WARN: empty snapshot exceeded \(Self.maxOutboundLineBytes)B; truncating machine name and omitting agents\n", stderr)
+            return fallback
+        }
+        let bare = SnapshotEnvelope(sessionId: cfg.sessionId, seq: clampedSeq, nowMs: nowMs, machine: MachineInfo(name: "", os: .macos), agents: [], today: today)
+        fputs("SERVER WARN: empty snapshot exceeded \(Self.maxOutboundLineBytes)B even after prefix(64); using empty machine name\n", stderr)
+        return bare
     }
 }
 

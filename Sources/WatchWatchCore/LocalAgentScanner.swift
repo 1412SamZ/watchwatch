@@ -631,7 +631,7 @@ public final class LocalAgentScanner: @unchecked Sendable {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return [] }
         defer { try? handle.close() }
         let data = (try? handle.read(upToCount: maxBytes)) ?? Data()
-        guard let text = String(data: data, encoding: .utf8) else { return [] }
+        let text = String(decoding: data, as: UTF8.self)
         return text.components(separatedBy: .newlines).filter { !$0.isEmpty }
     }
 
@@ -643,10 +643,10 @@ public final class LocalAgentScanner: @unchecked Sendable {
             try? handle.seek(toOffset: fileSize - UInt64(maxBytes))
         }
         let data = (try? handle.readToEnd()) ?? Data()
-        guard let text = String(data: data, encoding: .utf8) else { return [] }
+        let text = String(decoding: data, as: UTF8.self)
         var lines = text.components(separatedBy: .newlines)
         if skipPartial && !lines.isEmpty {
-            lines.removeFirst() // discard truncated leading line
+            lines.removeFirst() // discard truncated leading line (including any split UTF-8 bytes)
         }
         return lines.filter { !$0.isEmpty }
     }

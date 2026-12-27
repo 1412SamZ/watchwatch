@@ -193,4 +193,32 @@ final class LocalAgentScannerTests: XCTestCase {
         try FileManager.default.removeItem(at: dbURL)
         XCTAssertEqual(scanner.scan(now: now).first?.label, "最新 WAL 标题")
     }
+
+    func testMultibyteUTF8BoundarySplitDoesNotDropHeadOrTailLines() throws {
+        let root = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let file = root.appendingPathComponent("rollout-utf8-split.jsonl")
+        let header = "{\"type\":\"session_meta\",\"timestamp\":\"2026-12-27T12:00:00Z\",\"payload\":{\"cwd\":\"/Users/alice/utf8proj\"}}\n"
+        // Push the 256KB readTailLines boundary across all 3 UTF-8 alignments of '汉'.
+        let tailPad = "{\"type\":\"event_msg\",\"payload\":{\"msg\":\"" + String(repeating: "汉", count: 95_000) + "\"}}\n"
+        let footer = "{\"type\":\"response_item\",\"timestamp\":\"2026-12-27T12:00:01Z\",\"payload\":{\"type\":\"function_call\",\"name\":\"edit_file\"}}\n"
+        // Vary head and tail padding independently across all 3x3 byte alignments of 3-byte CJK ('测' / '汉').
+        for headShift in 0..<3 {
+            let headPad = "{\"type\":\"event_msg\",\"payload\":{\"pad\":\"" + String(repeating: "a", count: headShift) + "\",\"msg\":\"" + String(repeating: "测", count: 6_000) + "\"}}\n"
+            for tailShift in 0..<3 {
+                let content = header + headPad + tailPad + footer + String(repeating: " ", count: tailShift)
+                let data = Data(content.utf8)
+                try data.write(to: file)
+                let snap = LocalAgentScanner.parseCodexFile(
+                    url: file,
+                    mtime: Date(),
+                    fileSize: UInt64(data.count)
+                )
+                XCTAssertEqual(snap?.cwdBasename, "utf8proj", "head lost at headShift=\(headShift) tailShift=\(tailShift)")
+                XCTAssertEqual(snap?.toolCalls, 1, "tail lost at headShift=\(headShift) tailShift=\(tailShift)")
+                XCTAssertEqual(snap?.activity.state, .running, "state lost at headShift=\(headShift) tailShift=\(tailShift)")
+            }
+        }
+    }
 }

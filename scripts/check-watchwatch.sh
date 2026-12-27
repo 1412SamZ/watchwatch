@@ -16,8 +16,12 @@ cd "$REPO_ROOT"
 echo "=== [1/5] Swift Release tests (protocol, privacy, TLS isolation, v0 vs v1 bench) ==="
 swift test -c release
 
-echo "=== [2/5] Release server build ==="
-swift build -c release --product watchwatch-server
+echo "=== [2/5] Release server binary check (already built by swift test -c release) ==="
+if [[ ! -x .build/release/watchwatch-server ]]; then
+  swift build -c release --product watchwatch-server
+else
+  echo "SKIP redundant build: .build/release/watchwatch-server exists (built in step [1/5])."
+fi
 
 echo "=== [3/5] Watch zero-secrets static scan + zero-reinit E2E ==="
 python3 scripts/test-zero-reinit.py
