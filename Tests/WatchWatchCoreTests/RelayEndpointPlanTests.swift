@@ -135,19 +135,20 @@ final class RelayEndpointPlanTests: XCTestCase {
             c1.calls += 1
             c1.statuses.append(p[WatchRefreshProtocol.statusKey] as? String ?? "")
         })
-        XCTAssertNotNil(wave1)
-        // Second waiter joins active wave without bumping generation.
-        XCTAssertNil(queue.enqueue(WatchReplyBox { p in
+        // Single-slot queue supersedes the prior waiter with `.ignored` and bumps generation.
+        let wave1b = queue.enqueue(WatchReplyBox { p in
             c2.calls += 1
             c2.statuses.append(p[WatchRefreshProtocol.statusKey] as? String ?? "")
-        }))
-        XCTAssertEqual(queue.count, 2)
-
-        // Live snapshot completes wave 1; both waiters reply once.
-        XCTAssertTrue(queue.complete(status: .live, summary: s1))
+        })
+        XCTAssertNotEqual(wave1, wave1b)
+        XCTAssertEqual(queue.count, 1)
         XCTAssertEqual(c1.calls, 1)
+        XCTAssertEqual(c1.statuses, ["ignored"])
+        XCTAssertFalse(queue.completeIfCurrent(token: wave1, status: .timeout, summary: s1))
+
+        // Live snapshot completes wave1b once.
+        XCTAssertTrue(queue.complete(status: .live, summary: s1))
         XCTAssertEqual(c2.calls, 1)
-        XCTAssertEqual(c1.statuses, ["live"])
         XCTAssertEqual(c2.statuses, ["live"])
         XCTAssertTrue(queue.isEmpty)
 
@@ -156,22 +157,21 @@ final class RelayEndpointPlanTests: XCTestCase {
         XCTAssertEqual(c1.calls, 1)
         XCTAssertEqual(c2.calls, 1)
 
-        // Start wave 2; stale timeout token from wave 1 MUST NOT cancel wave 2.
+        // Start wave 2; stale timeout token from wave 1b MUST NOT cancel wave 2.
         let wave2 = queue.enqueue(WatchReplyBox { p in
             c3.calls += 1
             c3.statuses.append(p[WatchRefreshProtocol.statusKey] as? String ?? "")
         })
-        XCTAssertNotNil(wave2)
-        XCTAssertNotEqual(wave1, wave2)
-        XCTAssertFalse(queue.completeIfCurrent(token: wave1!, status: .timeout, summary: s1))
+        XCTAssertNotEqual(wave1b, wave2)
+        XCTAssertFalse(queue.completeIfCurrent(token: wave1b, status: .timeout, summary: s1))
         XCTAssertEqual(c3.calls, 0)
         XCTAssertEqual(queue.count, 1)
 
         // Current token from wave 2 completes cleanly once.
-        XCTAssertTrue(queue.completeIfCurrent(token: wave2!, status: .offline, summary: s2))
+        XCTAssertTrue(queue.completeIfCurrent(token: wave2, status: .offline, summary: s2))
         XCTAssertEqual(c3.calls, 1)
         XCTAssertEqual(c3.statuses, ["offline"])
-        XCTAssertFalse(queue.completeIfCurrent(token: wave2!, status: .timeout, summary: s2))
+        XCTAssertFalse(queue.completeIfCurrent(token: wave2, status: .timeout, summary: s2))
         XCTAssertEqual(c3.calls, 1)
 
         // Direct WatchReplyBox double-reply guard.
@@ -480,7 +480,7 @@ final class RelayEndpointPlanTests: XCTestCase {
 
         // Eco / unnegotiated never sends periodic sync.
         XCTAssertFalse(WatchStreamPolicy.isSyncDue(isSceneActive: true, hasActiveLease: true, isWaiting: false, cadenceSec: nil, elapsedSinceLastSyncSec: 30.0))
-        // Turbo 3s & Balanced 6s fire when elapsed >= cadence.
+        // Clamped 3s & Balanced 6s fire when elapsed >= cadence.
         XCTAssertFalse(WatchStreamPolicy.isSyncDue(isSceneActive: true, hasActiveLease: true, isWaiting: false, cadenceSec: 3, elapsedSinceLastSyncSec: 2.9))
         XCTAssertTrue(WatchStreamPolicy.isSyncDue(isSceneActive: true, hasActiveLease: true, isWaiting: false, cadenceSec: 3, elapsedSinceLastSyncSec: 3.0))
         XCTAssertFalse(WatchStreamPolicy.isSyncDue(isSceneActive: true, hasActiveLease: true, isWaiting: false, cadenceSec: 6, elapsedSinceLastSyncSec: 5.9))

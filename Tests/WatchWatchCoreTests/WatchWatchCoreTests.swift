@@ -976,6 +976,112 @@ final class WatchWatchCoreTests: XCTestCase {
         XCTAssertEqual(recOlderLive["5"]?.lastActiveSeenMs, nowMs)
     }
 
+    func testWatchIdentityGuardIgnoresTransientUninstallAndPreservesRealRetire() {
+        var guardState = WatchIdentityGuard()
+        var gate = RelayWatchSessionGate()
+
+        // Not activated never retires; initial unpaired state never falsely retires.
+        XCTAssertEqual(
+            guardState.evaluate(isActivated: false, isPaired: false, isWatchAppInstalled: false, watchDirectoryPath: ""),
+            .ignore
+        )
+        XCTAssertEqual(
+            guardState.evaluate(isActivated: true, isPaired: false, isWatchAppInstalled: false, watchDirectoryPath: ""),
+            .ok
+        )
+
+        // Confirm paired + installed on dirA and open Watch session.
+        XCTAssertEqual(
+            guardState.evaluate(isActivated: true, isPaired: true, isWatchAppInstalled: true, watchDirectoryPath: "/var/watch/A"),
+            .ok
+        )
+        XCTAssertEqual(gate.evaluateRefresh(sessionId: "38B238F5", reqId: 1), .accept(supersedePrevious: false))
+
+        // Regression for 00:24:53.600: transient/stuck inst=0 while paired MUST NOT retire active Watch session.
+        XCTAssertEqual(
+            guardState.evaluate(isActivated: true, isPaired: true, isWatchAppInstalled: false, watchDirectoryPath: ""),
+            .pendingUninstall
+        )
+        XCTAssertTrue(guardState.pendingUninstallVerification)
+        XCTAssertEqual(guardState.lastConfirmedDirPath, "/var/watch/A")
+        XCTAssertEqual(gate.evaluateRefresh(sessionId: "38B238F5", reqId: 2), .accept(supersedePrevious: true))
+
+        // Valid Watch RPC clears pending suspicion without dropping directory identity.
+        guardState.confirmWatchAlive()
+        XCTAssertFalse(guardState.pendingUninstallVerification)
+        XCTAssertEqual(
+            guardState.evaluate(isActivated: true, isPaired: true, isWatchAppInstalled: true, watchDirectoryPath: ""),
+            .ok
+        )
+        XCTAssertEqual(
+            guardState.evaluate(isActivated: true, isPaired: true, isWatchAppInstalled: true, watchDirectoryPath: "/var/watch/A"),
+            .ok
+        )
+
+        // Real reinstall changes watchDirectoryURL.path -> retire old session.
+        XCTAssertEqual(
+            guardState.evaluate(isActivated: true, isPaired: true, isWatchAppInstalled: true, watchDirectoryPath: "/var/watch/B"),
+            .retire(reason: "identity_changed")
+        )
+        gate.retireCurrentSession()
+        XCTAssertEqual(gate.evaluateRefresh(sessionId: "38B238F5", reqId: 3), .ignore)
+
+        // Real unpair after confirmed paired -> retire once, then ok.
+        XCTAssertEqual(
+            guardState.evaluate(isActivated: true, isPaired: false, isWatchAppInstalled: false, watchDirectoryPath: ""),
+            .retire(reason: "unpaired")
+        )
+        XCTAssertEqual(
+            guardState.evaluate(isActivated: true, isPaired: false, isWatchAppInstalled: false, watchDirectoryPath: ""),
+            .ok
+        )
+
+        // Presentation phase raw values and wake activation rules (including demo reactivation & debug override).
+        XCTAssertEqual(
+            [WatchPresentationPhase.resting, .waking, .ready, .cached].map(\.rawValue),
+            ["resting", "waking", "ready", "cached"]
+        )
+        XCTAssertEqual(
+            WatchPresentationPhase.onSceneActivated(isLuminanceReduced: false, isDemo: true, hasDebugPhaseOverride: false, current: .resting),
+            .ready
+        )
+        XCTAssertEqual(
+            WatchPresentationPhase.onSceneActivated(isLuminanceReduced: false, isDemo: false, hasDebugPhaseOverride: false, current: .resting),
+            .waking
+        )
+        XCTAssertEqual(
+            WatchPresentationPhase.onSceneActivated(isLuminanceReduced: true, isDemo: true, hasDebugPhaseOverride: false, current: .ready),
+            .resting
+        )
+        XCTAssertEqual(
+            WatchPresentationPhase.onSceneActivated(isLuminanceReduced: false, isDemo: true, hasDebugPhaseOverride: true, current: .cached),
+            .cached
+        )
+
+        // Bounded 7006 retry budget: opportunistic flushes consume budget and never reset it to infinite retries.
+        var retryBudget = WatchContextRetryBudget(delaysSeconds: [3, 8])
+        XCTAssertEqual(retryBudget.recordFailureAndNextDelay(), 3)
+        XCTAssertFalse(retryBudget.consumeFlush(forceRecovery: false, elapsedSinceLastAttemptSec: 2))
+        XCTAssertTrue(retryBudget.consumeFlush(forceRecovery: false, elapsedSinceLastAttemptSec: 12))
+        XCTAssertNil(retryBudget.recordFailureAndNextDelay())
+        XCTAssertFalse(retryBudget.consumeFlush(forceRecovery: false, elapsedSinceLastAttemptSec: 60))
+        // Real install-recovery resets the budget once; clear() discards pending context on Watch switch.
+        XCTAssertTrue(retryBudget.consumeFlush(forceRecovery: true, elapsedSinceLastAttemptSec: 1))
+        retryBudget.clear()
+        XCTAssertFalse(retryBudget.hasPending)
+        XCTAssertEqual(retryBudget.attemptsUsed, 0)
+
+        // Removed Turbo mode migrates cleanly to Balanced; 18 unique wake phrases cycle without empty strings.
+        XCTAssertEqual(WatchSyncMode.allCases, [.eco, .balanced])
+        XCTAssertEqual(WatchSyncMode.fromStoredRawValue("turbo"), .balanced)
+        XCTAssertEqual(WatchSyncMode.fromStoredRawValue("eco"), .eco)
+        XCTAssertEqual(WatchSyncMode.fromStoredRawValue(nil), .balanced)
+        XCTAssertEqual(WatchPresentationPhase.wakePhrases.count, 18)
+        XCTAssertEqual(Set(WatchPresentationPhase.wakePhrases).count, 18)
+        XCTAssertEqual(WatchPresentationPhase.wakePhrase(at: 0), "开灯中…")
+        XCTAssertEqual(WatchPresentationPhase.wakePhrase(at: 18), "开灯中…")
+    }
+
     private func upscaleNearest(_ image: CGImage, factor: Int) -> CGImage? {
         let w = image.width * factor
         let h = image.height * factor

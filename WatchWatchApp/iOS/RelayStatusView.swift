@@ -9,7 +9,9 @@ import WatchWatchCore
 struct RelayStatusView: View {
     @ObservedObject var relay: RelayService
     @State private var showConnectionSettings = false
+    #if DEBUG
     @State private var showDiagnostics = false
+    #endif
     @State private var showFullFingerprint = false
     @State private var showResetConfirm = false
 
@@ -27,7 +29,9 @@ struct RelayStatusView: View {
                     heroStatusCard
                     primaryActionButton
                     connectionCard
+                    #if DEBUG
                     diagnosticsCard
+                    #endif
                     backgroundNoteCard
                     resetButton
                 }
@@ -36,18 +40,18 @@ struct RelayStatusView: View {
                 .padding(.bottom, 28)
             }
             .background(bg.ignoresSafeArea())
-            .navigationTitle("WatchWatch 中继")
+            .navigationTitle("WatchWatch")
             .confirmationDialog(
                 "确认重置配对？",
                 isPresented: $showResetConfirm,
                 titleVisibility: .visible
             ) {
-                Button("清除证书指纹与缓存", role: .destructive) {
+                Button("清除配对信息与缓存", role: .destructive) {
                     relay.resetPairing()
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("会清空已保存的地址、TLS 指纹和断点序号，之后需重新扫码配对。")
+                Text("会清空已保存的电脑地址、安全凭证与缓存，之后需重新扫码配对。")
             }
         }
     }
@@ -67,7 +71,7 @@ struct RelayStatusView: View {
                     Text(heroTitle)
                         .font(.headline)
                         .foregroundStyle(.white)
-                    Text("\(relay.activeHost):\(relay.portText) · \(relay.useTLS ? "TLS 已固定" : "明文回环")")
+                    Text("\(relay.activeHost):\(relay.portText) · \(relay.useTLS ? "安全连接" : "本地直连")")
                         .font(.caption.monospaced())
                         .foregroundStyle(slateText)
                         .lineLimit(1)
@@ -102,11 +106,13 @@ struct RelayStatusView: View {
                     active: relay.watchReachable
                 )
                 Spacer()
+                #if DEBUG
                 if let s = relay.latestSummary {
                     Text("seq \(s.seq)")
                         .font(.caption2.monospaced())
                         .foregroundStyle(slateText)
                 }
+                #endif
             }
 
             // Only show amber/orange error strip when an ENTIRE candidate cycle fails.
@@ -133,7 +139,7 @@ struct RelayStatusView: View {
     private var heroTitle: String {
         if relay.isConnected { return "已连接 · \(relay.activeChannelLabel)" }
         if relay.isSwitchingChannel { return "切换备用通道中…" }
-        if relay.lastError != nil { return "暂未连上 · 保留缓存" }
+        if relay.lastError != nil { return "暂未连上电脑" }
         return "正在连接\(relay.activeChannelLabel)…"
     }
 
@@ -181,7 +187,7 @@ struct RelayStatusView: View {
         Button {
             relay.connect(advanceEndpoint: false)
         } label: {
-            Label("立即续传", systemImage: "arrow.triangle.2.circlepath")
+            Label("重新连接", systemImage: "arrow.triangle.2.circlepath")
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
@@ -198,11 +204,11 @@ struct RelayStatusView: View {
                 }
             } label: {
                 HStack {
-                    Label("连接通道与证书", systemImage: "network")
+                    Label("连接与安全", systemImage: "network")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
                     Spacer()
-                    Text(relay.useTLS ? "TLS \(shortPinCompact(relay.pinnedFingerprintHex))" : "明文")
+                    Text(relay.useTLS ? "加密 \(shortPinCompact(relay.pinnedFingerprintHex))" : "本地")
                         .font(.caption2.monospaced())
                         .foregroundStyle(relay.useTLS ? emerald : amber)
                     Image(systemName: showConnectionSettings ? "chevron.up" : "chevron.down")
@@ -237,11 +243,11 @@ struct RelayStatusView: View {
             if showConnectionSettings {
                 Divider().overlay(cardBorder)
                 labeledField("主地址", placeholder: "例如 192.168.1.10", text: $relay.host)
-                labeledField("备用地址", placeholder: "逗号分隔：USB 169.254.x.x / Tailscale", text: $relay.fallbackHostsText)
+                labeledField("备用地址", placeholder: "可选，多个地址用逗号分隔", text: $relay.fallbackHostsText)
                 labeledField("端口", placeholder: "47822", text: $relay.portText, keyboard: .numberPad)
 
                 Toggle(isOn: $relay.useTLS) {
-                    Text("LAN TLS 证书固定")
+                    Text("局域网安全校验")
                         .font(.subheadline)
                         .foregroundStyle(.white)
                 }
@@ -250,7 +256,7 @@ struct RelayStatusView: View {
                 if relay.useTLS {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("SHA-256 指纹")
+                            Text("设备配对指纹")
                                 .font(.caption)
                                 .foregroundStyle(slateText)
                             Spacer()
@@ -283,7 +289,7 @@ struct RelayStatusView: View {
             }
 
             if !relay.discoveredServices.isEmpty {
-                Text("Bonjour 发现：\(relay.discoveredServices.joined(separator: "、"))")
+                Text("附近电脑：\(relay.discoveredServices.joined(separator: "、"))")
                     .font(.caption2)
                     .foregroundStyle(slateText)
             }
@@ -293,6 +299,7 @@ struct RelayStatusView: View {
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(cardBorder, lineWidth: 1))
     }
 
+    #if DEBUG
     private var diagnosticsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button {
@@ -341,6 +348,7 @@ struct RelayStatusView: View {
         .background(cardBg, in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(cardBorder, lineWidth: 1))
     }
+    #endif
 
     private func labeledField(
         _ title: String,
@@ -394,7 +402,7 @@ struct RelayStatusView: View {
                 .font(.caption)
                 .foregroundStyle(slateText)
                 .padding(.top, 1)
-            Text("切后台后保留约 20 秒缓冲；手表亮屏期间维持短时实时流（每窗约 18s，放下手腕即停）；息屏后暂停长连接保留缓存。手动上滑强退期间无法唤醒，Watch 保留最后画面。")
+            Text("手机退到后台后仍会按需为手表取回最新动态，手表落腕息屏后自动休眠省电。若手动上滑关闭了手机 App，手表会保留上次画面，重新打开即可恢复。")
                 .font(.caption2)
                 .foregroundStyle(slateText)
                 .fixedSize(horizontal: false, vertical: true)

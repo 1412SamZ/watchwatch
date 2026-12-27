@@ -101,6 +101,8 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     }
     @Published private(set) var hudState: WatchConnectionHUDState = .offline
     @Published private(set) var hudAgeText: String = ""
+    @Published private(set) var presentationPhase: WatchPresentationPhase = .ready
+    @Published private(set) var wakePhrase: String = WatchPresentationPhase.wakePhrase(at: 0)
     @Published var isSceneActive: Bool = true {
         didSet {
             guard oldValue != isSceneActive else { return }
@@ -108,11 +110,29 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
                 flightLog.log(isSceneActive ? "scene_active" : "scene_inactive", sid: watchSessionId, req: leaseState.trackedReqId)
             }
             if isSceneActive {
-                recomputeLifecycleAndRedraw()
+                let nextPhase = WatchPresentationPhase.onSceneActivated(
+                    isLuminanceReduced: isLuminanceReduced,
+                    isDemo: summary.isDemo,
+                    hasDebugPhaseOverride: hasDebugDisplayPhaseOverride,
+                    current: presentationPhase
+                )
+                if nextPhase == .resting {
+                    enterRestingPhase()
+                    return
+                }
+                if nextPhase == .waking {
+                    beginWakingPhase()
+                } else {
+                    if presentationPhase != nextPhase {
+                        presentationPhase = nextPhase
+                    }
+                    recomputeLifecycleAndRedraw()
+                }
                 reachabilityRetryUsed = false
                 requestRefreshFromPhone(force: false)
                 startForegroundHUDTimerIfNeeded()
             } else {
+                enterRestingPhase()
                 stopForegroundStreamAndNotifyPhone()
                 lifecycleTimer?.invalidate()
                 lifecycleTimer = nil
@@ -122,7 +142,14 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     }
 
     let hasDebugHudOverride: Bool
+    private let hasDebugDisplayPhaseOverride: Bool
     private let isDebugFixture: Bool
+    private var isLuminanceReduced: Bool = false
+    private var wakeGeneration: UInt64 = 0
+    private var wakePhraseIndex: Int = 0
+    private var wakeDisplayTask: Task<Void, Never>?
+    private var pendingVisualRedrawWhileWaking: Bool = false
+    private let wakeDisplayTimeoutSeconds: TimeInterval = 2.0
     private let clock = ContinuousClock()
     private var lastRefreshRequestAt: ContinuousClock.Instant?
     private var refreshRequestGeneration: UInt64 = 0
@@ -208,8 +235,14 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         var debugHudOverride = false
         var initialHudState: WatchConnectionHUDState = .offline
         var initialHudAgeText = ""
+        var debugDisplayPhaseOverride: WatchPresentationPhase?
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "-wwDisplayPhase"), idx + 1 < args.count,
+           let parsedPhase = WatchPresentationPhase(rawValue: args[idx + 1].lowercased()) {
+            debugDisplayPhaseOverride = parsedPhase
+            debugFixture = true
+        }
         if args.contains("-wwLoungeDemo") {
             initial = Self.debugLoungeDemoSnapshot()
             initialRecords = [:]
@@ -254,7 +287,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         }
         #endif
         let initialShowcaseEnabled = (UserDefaults.standard.object(forKey: showcaseEnabledKey) as? Bool) ?? true
-        let initialSyncMode = UserDefaults.standard.string(forKey: syncModeKey).flatMap(WatchSyncMode.init(rawValue:)) ?? .balanced
+        let initialSyncMode = WatchSyncMode.fromStoredRawValue(UserDefaults.standard.string(forKey: syncModeKey))
         self.summary = initial
         self.activeOfficeSummary = initial
         self.showcaseCharacters = showcase
@@ -270,8 +303,10 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         self.syncMode = initialSyncMode
         self.isDebugFixture = debugFixture
         self.hasDebugHudOverride = debugHudOverride
+        self.hasDebugDisplayPhaseOverride = (debugDisplayPhaseOverride != nil)
         self.hudState = initialHudState
         self.hudAgeText = initialHudAgeText
+        self.presentationPhase = debugDisplayPhaseOverride ?? ((debugFixture || initial.isDemo) ? .ready : .waking)
         super.init()
 
         displayState.receive(initial)
@@ -282,15 +317,18 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
             self.renderer = r
         }
         syncCounters()
+        recomputeLifecycleAndRedraw()
         if !debugFixture {
             flightLog.log("app_launch", sid: watchSessionId, hb: initialSyncMode.heartbeatSeconds, reason: initialSyncMode.rawValue)
             activateWatchConnectivity()
             if isSceneActive {
+                if !initial.isDemo {
+                    beginWakingPhase()
+                }
                 startForegroundHUDTimerIfNeeded()
                 refreshHUDState()
             }
         }
-        recomputeLifecycleAndRedraw()
     }
 
     func setDLCEnabled(_ id: String, enabled: Bool) {
@@ -343,7 +381,87 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         return img
     }
 
-    private func recomputeLifecycleAndRedraw() {
+    func updateLuminanceReduced(_ reduced: Bool) {
+        guard isLuminanceReduced != reduced else { return }
+        isLuminanceReduced = reduced
+        guard !hasDebugDisplayPhaseOverride else { return }
+        if reduced {
+            enterRestingPhase()
+            return
+        }
+        if isSceneActive && presentationPhase == .resting {
+            if !isDebugFixture && !summary.isDemo {
+                beginWakingPhase()
+                reachabilityRetryUsed = false
+                requestRefreshFromPhone(force: false)
+            } else {
+                presentationPhase = .ready
+                restartTickerIfNeeded()
+                if !isDebugFixture {
+                    reachabilityRetryUsed = false
+                    requestRefreshFromPhone(force: false)
+                }
+            }
+            startForegroundHUDTimerIfNeeded()
+        }
+    }
+
+    private func enterRestingPhase() {
+        guard !hasDebugDisplayPhaseOverride else { return }
+        wakeGeneration &+= 1
+        wakeDisplayTask?.cancel()
+        wakeDisplayTask = nil
+        if presentationPhase != .resting {
+            presentationPhase = .resting
+        }
+        restartTickerIfNeeded()
+    }
+
+    private func beginWakingPhase() {
+        guard !hasDebugDisplayPhaseOverride else { return }
+        wakeGeneration &+= 1
+        let expectedGen = wakeGeneration
+        wakeDisplayTask?.cancel()
+        wakeDisplayTask = nil
+        wakePhrase = WatchPresentationPhase.wakePhrase(at: wakePhraseIndex)
+        wakePhraseIndex = (wakePhraseIndex + 1) % WatchPresentationPhase.wakePhrases.count
+        recomputeLifecycleAndRedraw(deferVisualCommit: renderedFrame != nil)
+        if presentationPhase != .waking {
+            presentationPhase = .waking
+        }
+        restartTickerIfNeeded()
+        let timeout = wakeDisplayTimeoutSeconds
+        wakeDisplayTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(timeout))
+            guard !Task.isCancelled, let self else { return }
+            guard self.wakeGeneration == expectedGen, self.presentationPhase == .waking else { return }
+            self.finishWake(.cached)
+        }
+    }
+
+    private func finishWake(_ target: WatchPresentationPhase) {
+        guard !hasDebugDisplayPhaseOverride else { return }
+        wakeGeneration &+= 1
+        wakeDisplayTask?.cancel()
+        wakeDisplayTask = nil
+        guard !isDebugFixture else { return }
+        if isLuminanceReduced || !isSceneActive {
+            presentationPhase = .resting
+            restartTickerIfNeeded()
+            return
+        }
+        if pendingVisualRedrawWhileWaking {
+            pendingVisualRedrawWhileWaking = false
+            redrawNow()
+        }
+        refreshHUDState()
+        if presentationPhase != target {
+            presentationPhase = target
+        }
+        restartTickerIfNeeded()
+    }
+
+    private func recomputeLifecycleAndRedraw(deferVisualCommit: Bool = false) {
         lifecycleTimer?.invalidate()
         lifecycleTimer = nil
 
@@ -387,6 +505,11 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
 
         let maxPage = max(0, pageCount - 1)
         if currentPage > maxPage { currentPage = maxPage }
+        if deferVisualCommit && renderedFrame != nil {
+            pendingVisualRedrawWhileWaking = true
+            return
+        }
+        pendingVisualRedrawWhileWaking = false
         restartTickerIfNeeded()
         redrawNow()
     }
@@ -489,6 +612,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
 
     func redrawNow() {
         guard let renderer else { return }
+        pendingVisualRedrawWhileWaking = false
         renderedFrame = renderer.renderFrame(
             summary: activeOfficeSummary,
             layout: currentLayout,
@@ -505,8 +629,9 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         animTimer?.invalidate()
         animTimer = nil
 
-        guard PixelOfficeRenderer.shouldAnimate(summary: activeOfficeSummary, isSceneActive: isSceneActive, mode: powerMode) else {
-            // Strictly 0 FPS when wrist-down, backgrounded, or all agents idle in v1!
+        guard presentationPhase == .ready,
+              PixelOfficeRenderer.shouldAnimate(summary: activeOfficeSummary, isSceneActive: isSceneActive && !isLuminanceReduced, mode: powerMode) else {
+            // Strictly 0 FPS when wrist-down, resting/waking/cached, backgrounded, or all agents idle in v1!
             return
         }
 
@@ -583,7 +708,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         }
         isRefreshingFromPhone = true
         if !reuseActiveReqId {
-            syncStatusText = "同步中…"
+            syncStatusText = wakePhrase
         }
         flightLog.log("sync_tx", sid: watchSessionId, req: reqId, hb: syncMode.heartbeatSeconds, extra: reuseActiveReqId ? "\(trigger)_idem" : trigger)
         refreshHUDState()
@@ -602,7 +727,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
             #if DEBUG
             print("[WW-Watch] watchdog_timeout session=\(self.watchSessionId.prefix(8)) req=\(reqId)")
             #endif
-            self.syncStatusText = "同步无响应"
+            self.syncStatusText = "暂时连不上手机"
             self.scheduleRetryAfterCompletion()
             self.refreshHUDState()
             if self.pendingModeRefresh && self.isSceneActive {
@@ -635,7 +760,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     private func armReachabilityWait(updateStatus: Bool = true) {
         pendingRefreshWhenReachable = true
         if updateStatus {
-            syncStatusText = "等待手机连线…"
+            syncStatusText = "正在找手机…"
         }
         reachabilityWaitTask?.cancel()
         let timeoutSec = reachabilityWaitTimeoutSeconds
@@ -644,7 +769,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
             guard !Task.isCancelled, let self, self.pendingRefreshWhenReachable else { return }
             self.pendingRefreshWhenReachable = false
             if updateStatus {
-                self.syncStatusText = "手机未达（离线/强退）"
+                self.syncStatusText = "手机暂时不在身边"
             }
             self.scheduleRetryAfterCompletion()
             self.refreshHUDState()
@@ -682,6 +807,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     }
 
     private func handleForegroundHUDTick() {
+        guard !isLuminanceReduced else { return }
         let now = clock.now
         let elapsedSinceSync = lastSyncSentAt.map { elapsedSeconds(from: $0, to: now) }
         if syncMode != .eco,
@@ -802,7 +928,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         } else if !reusedActiveReqId {
             lastLivenessAt = sentAt
         }
-        syncStatusText = (lastScanHealthy == false) ? "电脑扫描异常" : "已同步"
+        syncStatusText = (lastScanHealthy == false) ? "电脑状态待检查" : "已更新"
         refreshHUDState()
     }
 
@@ -889,7 +1015,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
 
                     if (replySessionId != nil && replySessionId != watchSessionId) || (replyReqId != nil && replyReqId != reqId) {
                         receiver.retireCurrentLease()
-                        receiver.syncStatusText = "同步响应异常"
+                        receiver.syncStatusText = "稍后再看"
                         receiver.scheduleRetryAfterCompletion()
                         receiver.refreshHUDState()
                         if receiver.pendingModeRefresh && receiver.isSceneActive {
@@ -941,6 +1067,11 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
                             relayEpoch: relayEpoch,
                             resetRetry: shouldResetRetry
                         )
+                        if (applied || ctxAlreadyHadSame || reusedActiveReqId) && upstreamIsFresh {
+                            receiver.finishWake(.ready)
+                        } else if receiver.presentationPhase == .waking {
+                            receiver.finishWake(.cached)
+                        }
                     case .stopped:
                         // Smooth rotation after the 18s background lease ended during an active stream;
                         // if a brand-new `req_id` also receives `.stopped`, back off via retry schedule instead of stalling or tight-looping.
@@ -950,32 +1081,21 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
                             return
                         }
                         if receiver.isSceneActive && !receiver.pendingModeRefresh {
-                            receiver.syncStatusText = "租约已结束，重试中…"
+                            receiver.syncStatusText = "正在重新唤醒…"
                             receiver.scheduleRetryAfterCompletion()
                         }
+                        receiver.finishWake(.cached)
                         receiver.refreshHUDState()
                     case .dropped, .offline:
-                        receiver.retireCurrentLease()
-                        receiver.syncStatusText = "电脑暂不可达"
-                        receiver.scheduleRetryAfterCompletion()
-                        receiver.refreshHUDState()
+                        receiver.failSyncReply(statusText: "电脑暂时离线", shouldRetry: true)
                     case .timeout:
-                        receiver.retireCurrentLease()
-                        receiver.syncStatusText = "同步超时"
-                        receiver.scheduleRetryAfterCompletion()
-                        receiver.refreshHUDState()
+                        receiver.failSyncReply(statusText: "响应有点慢，稍后重试", shouldRetry: true)
                     case .unpaired:
-                        receiver.retireCurrentLease()
-                        receiver.syncStatusText = "手机未配对"
-                        receiver.refreshHUDState()
+                        receiver.failSyncReply(statusText: "未配对手机", shouldRetry: false)
                     case .invalidConfig:
-                        receiver.retireCurrentLease()
-                        receiver.syncStatusText = "手机配置异常"
-                        receiver.refreshHUDState()
+                        receiver.failSyncReply(statusText: "请检查手机端设置", shouldRetry: false)
                     case .ignored, .none:
-                        receiver.retireCurrentLease()
-                        receiver.syncStatusText = "保留缓存"
-                        receiver.refreshHUDState()
+                        receiver.failSyncReply(statusText: "先显示上次画面", shouldRetry: false)
                     }
                     if receiver.pendingModeRefresh && receiver.isSceneActive {
                         receiver.pendingModeRefresh = false
@@ -1011,12 +1131,24 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
                         return
                     }
                     receiver.pendingRefreshWhenReachable = false
-                    receiver.syncStatusText = "手机未达 (e\(code))"
-                    receiver.scheduleRetryAfterCompletion()
-                    receiver.refreshHUDState()
+                    receiver.failSyncReply(statusText: "暂时连不上手机", shouldRetry: true)
+                    if receiver.pendingModeRefresh && receiver.isSceneActive {
+                        receiver.pendingModeRefresh = false
+                        receiver.requestRefreshFromPhone(force: true)
+                    }
                 }
             }
         )
+    }
+
+    private func failSyncReply(statusText: String, shouldRetry: Bool) {
+        retireCurrentLease()
+        syncStatusText = statusText
+        if shouldRetry {
+            scheduleRetryAfterCompletion()
+        }
+        finishWake(.cached)
+        refreshHUDState()
     }
 
     private func dispatchSyncMessageBypassingThrottle(trigger: String = "retry") {
@@ -1042,7 +1174,8 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
             UserDefaults.standard.set(encoded, forKey: cacheKey)
         }
         if changed {
-            recomputeLifecycleAndRedraw()
+            let deferCommit = (presentationPhase == .resting || presentationPhase == .waking)
+            recomputeLifecycleAndRedraw(deferVisualCommit: deferCommit)
         }
         return true
     }

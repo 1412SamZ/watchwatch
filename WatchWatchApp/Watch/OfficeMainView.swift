@@ -7,6 +7,7 @@ import WatchWatchCore
 struct OfficeMainView: View {
     @ObservedObject var store: WatchSessionReceiver
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
     @State private var crownValue: Double = 0
     @State private var selectedTab: Int = OfficeMainView.initialTabFromArgs()
     @State private var selectedAgent: AgentSnapshot?
@@ -120,14 +121,32 @@ struct OfficeMainView: View {
             if selectedAgent == nil, let dbg = initialDebugAgent() {
                 selectedAgent = dbg
             }
+            store.updateLuminanceReduced(isLuminanceReduced)
         }
         .onChange(of: scenePhase) { _, phase in
             store.isSceneActive = (phase == .active)
+        }
+        .onChange(of: isLuminanceReduced) { _, reduced in
+            store.updateLuminanceReduced(reduced)
+        }
+    }
+
+    private var effectivePresentationPhase: WatchPresentationPhase {
+        isLuminanceReduced ? .resting : store.presentationPhase
+    }
+
+    private var officeBrightnessOpacity: Double {
+        switch effectivePresentationPhase {
+        case .resting: return 0.35
+        case .waking: return 0.55
+        case .cached: return 0.78
+        case .ready: return 1.0
         }
     }
 
     private var pixelOfficePage: some View {
         GeometryReader { geo in
+            let phase = effectivePresentationPhase
             ZStack(alignment: .bottom) {
                 Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x26 / 255.0)
                     .ignoresSafeArea()
@@ -137,19 +156,26 @@ struct OfficeMainView: View {
                         .interpolation(.none)
                         .resizable()
                         .frame(width: geo.size.width, height: geo.size.height)
+                        .opacity(officeBrightnessOpacity)
+                        .animation(phase == .resting ? nil : .easeOut(duration: 0.18), value: phase)
                 } else {
-                    Text("加载像素图集")
+                    Text("正在准备办公室…")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
 
-                // Crisp Retina SwiftUI desk nameplates (supports real Chinese + English session titles at 0 FPS!)
-                deskNameplateOverlays(layout: store.layout)
+                // Hide nameplates while resting/waking so stale titles never flash before confirmation.
+                if phase == .ready || phase == .cached {
+                    deskNameplateOverlays(layout: store.layout)
+                        .opacity(phase == .cached ? 0.78 : 1.0)
+                        .animation(.easeOut(duration: 0.18), value: phase)
+                }
 
+                #if DEBUG
                 // Minimal corner status pill (stale age stays solely in bottom HUD to avoid covering plant canopy!).
                 VStack {
                     HStack {
-                        if store.summary.isDemo {
+                        if store.summary.isDemo && phase == .ready {
                             Text("DEMO")
                                 .font(.system(size: 8, weight: .bold, design: .monospaced))
                                 .padding(.horizontal, 4)
@@ -163,55 +189,104 @@ struct OfficeMainView: View {
                     .padding(.top, 12)
                     Spacer()
                 }
+                #endif
 
-                // Crisp single-line bottom HUD (Option A: left link LED + hairline divider | fixed agent counters | optional page pill).
+                // Crisp single-line bottom HUD (hidden on resting/AOD, calm syncing/cached labels during wake/timeout).
                 let showConnectionLED = !store.summary.isDemo || store.hasDebugHudOverride
-                HStack(spacing: 0) {
-                    if showConnectionLED {
-                        HStack(spacing: 3.5) {
+                Group {
+                    switch phase {
+                    case .resting:
+                        EmptyView()
+                    case .waking:
+                        HStack(spacing: 5) {
                             Circle()
-                                .fill(hudStateColor(store.hudState))
-                                .frame(width: 5, height: 5)
-                            if !store.hudAgeText.isEmpty && (store.hudState == .stale || store.hudState == .offline) {
-                                Text(store.hudAgeText)
+                                .fill(Color(red: 0xfa / 255.0, green: 0xcc / 255.0, blue: 0x15 / 255.0).opacity(0.75))
+                                .frame(width: 4.5, height: 4.5)
+                            Text(store.wakePhrase)
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.78))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 22)
+                        .background(Color(red: 0x15 / 255.0, green: 0x17 / 255.0, blue: 0x22 / 255.0).opacity(0.92))
+                        .overlay(alignment: .top) {
+                            Rectangle()
+                                .fill(Color(red: 0x35 / 255.0, green: 0x3b / 255.0, blue: 0x54 / 255.0).opacity(0.8))
+                                .frame(height: 1)
+                        }
+                    case .cached:
+                        let cachedLabel: String = {
+                            if store.summary.isDemo { return "示例预览" }
+                            let age = store.hudAgeText.isEmpty ? store.ageText : store.hudAgeText
+                            return age.isEmpty ? "先看上次画面" : "上次 · \(age)"
+                        }()
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(Color(red: 0xfb / 255.0, green: 0x92 / 255.0, blue: 0x3c / 255.0).opacity(0.85))
+                                .frame(width: 4.5, height: 4.5)
+                            Text(cachedLabel)
+                                .font(.system(size: 9.5, weight: .medium))
+                                .foregroundStyle(Color(red: 0xfd / 255.0, green: 0xba / 255.0, blue: 0x74 / 255.0))
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 22)
+                        .background(Color(red: 0x15 / 255.0, green: 0x17 / 255.0, blue: 0x22 / 255.0).opacity(0.94))
+                        .overlay(alignment: .top) {
+                            Rectangle()
+                                .fill(Color(red: 0x35 / 255.0, green: 0x3b / 255.0, blue: 0x54 / 255.0))
+                                .frame(height: 1)
+                        }
+                    case .ready:
+                        HStack(spacing: 0) {
+                            if showConnectionLED {
+                                HStack(spacing: 3.5) {
+                                    Circle()
+                                        .fill(hudStateColor(store.hudState))
+                                        .frame(width: 5, height: 5)
+                                    if !store.hudAgeText.isEmpty && (store.hudState == .stale || store.hudState == .offline) {
+                                        Text(store.hudAgeText)
+                                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(hudAgeColor(store.hudState))
+                                            .lineLimit(1)
+                                            .fixedSize()
+                                    }
+                                }
+                                .frame(width: 34, alignment: .trailing)
+                                Rectangle()
+                                    .fill(Color(red: 0x4c / 255.0, green: 0x56 / 255.0, blue: 0x76 / 255.0).opacity(0.85))
+                                    .frame(width: 1, height: 10)
+                                    .padding(.horizontal, 6)
+                            }
+                            HStack(spacing: showConnectionLED ? 8 : 10) {
+                                hudChip(systemImage: "exclamationmark.triangle.fill", count: store.activeOfficeSummary.requiresActionCount, color: Color(red: 1.0, green: 0.84, blue: 0.27))
+                                hudChip(systemImage: "circle.fill", count: store.activeOfficeSummary.runningCount, color: Color(red: 0.34, green: 0.93, blue: 0.46))
+                                hudChip(systemImage: "moon.zzz.fill", count: store.activeOfficeSummary.idleCount, color: Color(red: 0.72, green: 0.75, blue: 0.85))
+                            }
+                            .fixedSize()
+                            if store.pageCount > 1 {
+                                Spacer(minLength: 4)
+                                Text("\(store.currentPage + 1)/\(store.pageCount)")
                                     .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(hudAgeColor(store.hudState))
-                                    .lineLimit(1)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(Color.white.opacity(0.10), in: Capsule())
+                                    .foregroundStyle(.white.opacity(0.9))
                                     .fixedSize()
                             }
                         }
-                        .frame(width: 34, alignment: .trailing)
-                        Rectangle()
-                            .fill(Color(red: 0x4c / 255.0, green: 0x56 / 255.0, blue: 0x76 / 255.0).opacity(0.85))
-                            .frame(width: 1, height: 10)
-                            .padding(.horizontal, 6)
-                    }
-                    HStack(spacing: showConnectionLED ? 8 : 10) {
-                        hudChip(systemImage: "exclamationmark.triangle.fill", count: store.activeOfficeSummary.requiresActionCount, color: Color(red: 1.0, green: 0.84, blue: 0.27))
-                        hudChip(systemImage: "circle.fill", count: store.activeOfficeSummary.runningCount, color: Color(red: 0.34, green: 0.93, blue: 0.46))
-                        hudChip(systemImage: "moon.zzz.fill", count: store.activeOfficeSummary.idleCount, color: Color(red: 0.72, green: 0.75, blue: 0.85))
-                    }
-                    .fixedSize()
-                    if store.pageCount > 1 {
-                        Spacer(minLength: 4)
-                        Text("\(store.currentPage + 1)/\(store.pageCount)")
-                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Color.white.opacity(0.10), in: Capsule())
-                            .foregroundStyle(.white.opacity(0.9))
-                            .fixedSize()
+                        .padding(.horizontal, showConnectionLED ? 16 : 18)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 22)
+                        .background(Color(red: 0x15 / 255.0, green: 0x17 / 255.0, blue: 0x22 / 255.0).opacity(0.96))
+                        .overlay(alignment: .top) {
+                            Rectangle()
+                                .fill(Color(red: 0x35 / 255.0, green: 0x3b / 255.0, blue: 0x54 / 255.0))
+                                .frame(height: 1)
+                        }
                     }
                 }
-                .padding(.horizontal, showConnectionLED ? 16 : 18)
-                .frame(maxWidth: .infinity)
-                .frame(height: 22)
-                .background(Color(red: 0x15 / 255.0, green: 0x17 / 255.0, blue: 0x22 / 255.0).opacity(0.96))
-                .overlay(alignment: .top) {
-                    Rectangle()
-                        .fill(Color(red: 0x35 / 255.0, green: 0x3b / 255.0, blue: 0x54 / 255.0))
-                        .frame(height: 1)
-                }
+                .animation(phase == .resting ? nil : .easeOut(duration: 0.18), value: phase)
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .focusable(true)
@@ -444,6 +519,7 @@ struct OfficeMainView: View {
     private var statsPage: some View {
         ScrollViewReader { proxy in
             List {
+            #if DEBUG
             Section("渲染功耗模式") {
                 Picker("模式", selection: $store.powerMode) {
                     ForEach(RenderPowerMode.allCases, id: \.self) { m in
@@ -454,43 +530,46 @@ struct OfficeMainView: View {
                 LabeledContent("底图烘焙", value: "\(store.metrics.backgroundBakes)")
                 LabeledContent("平均耗时", value: String(format: "%.1fms", store.metrics.avgFrameMs))
             }
-            Section("摘要接收") {
-                LabeledContent("数据来源", value: store.summary.isDemo ? "DEMO" : "iPhone 中继")
+            #endif
+            Section("数据与状态") {
+                LabeledContent("数据来源", value: store.summary.isDemo ? "示例" : "iPhone")
                     .id("summary_ages")
                 TimelineView(.periodic(from: .now, by: 1.0)) { context in
                     let nowMs = store.summary.isDemo ? store.summary.nowMs : Int64(context.date.timeIntervalSince1970 * 1000)
-                    LabeledContent("上次收到包") {
+                    LabeledContent("上次更新") {
                         Text(store.snapshotAgeText(nowMs: nowMs))
                             .monospacedDigit()
                     }
-                    LabeledContent("AI 上次动") {
+                    LabeledContent("最近动态") {
                         Text(store.lastAgentActivityText(nowMs: nowMs))
                             .monospacedDigit()
                     }
                 }
-                LabeledContent("同步状态", value: store.syncStatusText.isEmpty ? "待机" : store.syncStatusText)
+                LabeledContent("当前状态", value: store.syncStatusText.isEmpty ? "就绪" : store.syncStatusText)
+                #if DEBUG
                 LabeledContent("已收/忽略", value: "\(store.acceptedCount)/\(store.ignoredDuplicateCount)")
                 LabeledContent("视觉变更", value: "\(store.visualChangeCount)")
+                #endif
                 NavigationLink {
                     SyncSettingsView(store: store)
                 } label: {
                     HStack {
-                        Text("同步与时间")
+                        Text("更新方式")
                         Spacer()
                         Text(store.syncMode.shortLabel)
                             .font(.system(size: 11))
-                            .foregroundStyle(store.syncMode == .turbo ? Color(red: 0xfa / 255.0, green: 0xcc / 255.0, blue: 0x15 / 255.0) : (store.syncMode == .balanced ? Color(red: 0x34 / 255.0, green: 0xd3 / 255.0, blue: 0x99 / 255.0) : .secondary))
+                            .foregroundStyle(store.syncMode == .balanced ? Color(red: 0x34 / 255.0, green: 0xd3 / 255.0, blue: 0x99 / 255.0) : .secondary)
                             .lineLimit(1)
                     }
                 }
                 Button {
                     store.requestRefreshFromPhone(force: true)
                 } label: {
-                    Label(store.isRefreshingFromPhone ? "同步中…" : "立即刷新", systemImage: "arrow.clockwise")
+                    Label(store.isRefreshingFromPhone ? store.wakePhrase : "立即更新", systemImage: "arrow.clockwise")
                 }
                 .disabled(store.isRefreshingFromPhone)
                 if store.isStale && !store.summary.isDemo {
-                    Text("数据较旧（保留最后画面）；抬腕会自动唤醒手机拉取，若手动强退了手机 App 需先重开。")
+                    Text("暂未收到新动态，请保持手机端在后台运行。")
                         .font(.system(size: 10))
                         .foregroundStyle(.yellow)
                 }
@@ -792,17 +871,8 @@ struct SyncSettingsView: View {
                                             .font(.system(size: 8.5, weight: .semibold))
                                             .padding(.horizontal, 4)
                                             .padding(.vertical, 1)
-                                            .background(
-                                                (mode == .balanced
-                                                 ? Color(red: 0x34 / 255.0, green: 0xd3 / 255.0, blue: 0x99 / 255.0)
-                                                 : Color(red: 0xfa / 255.0, green: 0xcc / 255.0, blue: 0x15 / 255.0)).opacity(0.22),
-                                                in: Capsule()
-                                            )
-                                            .foregroundStyle(
-                                                mode == .balanced
-                                                ? Color(red: 0x34 / 255.0, green: 0xd3 / 255.0, blue: 0x99 / 255.0)
-                                                : Color(red: 0xfa / 255.0, green: 0xcc / 255.0, blue: 0x15 / 255.0)
-                                            )
+                                            .background(Color(red: 0x34 / 255.0, green: 0xd3 / 255.0, blue: 0x99 / 255.0).opacity(0.22), in: Capsule())
+                                            .foregroundStyle(Color(red: 0x34 / 255.0, green: 0xd3 / 255.0, blue: 0x99 / 255.0))
                                     }
                                 }
                                 Text(mode.subtitle)
@@ -829,13 +899,13 @@ struct SyncSettingsView: View {
                     )
                 }
             } header: {
-                Text("连接模式（亮屏时生效）")
+                Text("亮屏更新方式")
             } footer: {
-                Text("亮屏 18s 窗口，掉线 3s×6 后转 20s 慢重试；息屏自动停流，强退手机需先重开。")
+                Text(store.syncMode == .eco ? "仅在抬腕时更新一次，落腕后自动休眠省电。" : "抬腕亮屏时自动保持最新，落腕后自动休眠省电。")
                     .font(.system(size: 9.5))
                     .foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("同步与时间")
+        .navigationTitle("更新方式")
     }
 }

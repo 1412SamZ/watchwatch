@@ -28,7 +28,7 @@ final class RelayService: NSObject, ObservableObject {
     @Published var activeChannelLabel: String = "本机回环"
 
     @Published var discoveredServices: [String] = []
-    @Published var transportLabel: String = "待机（保留缓存）"
+    @Published var transportLabel: String = "待机"
     @Published var isConnected: Bool = false
     @Published var isSwitchingChannel: Bool = false
     @Published var lastError: String?
@@ -132,7 +132,11 @@ final class RelayService: NSObject, ObservableObject {
     private var latestScanOk: Bool?
     private var latestUpstreamGen: UInt64 = 0
     private var pinLoadBlockedByLock: Bool = false
-    private var lastWatchIdentitySignature: String?
+    private var watchIdentityGuard = WatchIdentityGuard()
+    private var pendingContextSummary: WatchSummary?
+    private var contextRetryTask: Task<Void, Never>?
+    private var contextRetryBudget = WatchContextRetryBudget()
+    private var lastContextRetryAt: ContinuousClock.Instant?
     private let flightLog = FlightLog.appContainer(end: "ios")
     private let backgroundGraceSeconds: TimeInterval = 20.0
     private let watchRefreshTimeoutSeconds: TimeInterval = 6.0
@@ -181,7 +185,7 @@ final class RelayService: NSObject, ObservableObject {
         #endif
         flightLog.log("app_launch", bg: isEffectivelyInBackground, bgRem: bgRemainSec(), extra: useTLS ? "tls=1" : "tls=0")
         if isEffectivelyInBackground {
-            transportLabel = "后台待命（保留缓存）"
+            transportLabel = "后台待命"
         } else {
             // Auto-connect to saved relay server on foreground launch via Happy Eyeballs racing.
             connect()
@@ -228,7 +232,7 @@ final class RelayService: NSObject, ObservableObject {
            let cached = try? JSONDecoder().decode(WatchSummary.self, from: data) {
             cachedSummary = cached
             latestSummary = cached
-            transportLabel = "已加载缓存（静默待续）"
+            transportLabel = "先显示上次画面"
         }
         let savedSession = UserDefaults.standard.string(forKey: sessionIdKey)
         let savedSeq = UserDefaults.standard.integer(forKey: lastSeqKey)
@@ -309,11 +313,11 @@ final class RelayService: NSObject, ObservableObject {
         case errSecInteractionNotAllowed:
             // Device is still before first unlock: preserve pairing state and never wipe pin.
             pinLoadBlockedByLock = true
-            lastTransientError = "钥匙串待首次解锁"
-            lastError = "手机尚未首次解锁，暂无法读取配对指纹"
+            lastTransientError = "请先解锁手机"
+            lastError = "请先解锁手机以读取配对信息"
             debugLog("keychain_locked", closeReason: "errSecInteractionNotAllowed")
         default:
-            lastTransientError = "钥匙串读取异常 (e\(status))"
+            lastTransientError = "无法读取配对信息"
             debugLog("keychain_err", closeReason: "OSStatus:\(status)")
         }
     }
@@ -348,23 +352,41 @@ final class RelayService: NSObject, ObservableObject {
         watchPaired = s.isPaired
         watchInstalled = s.isWatchAppInstalled
         watchReachable = s.isReachable
-        // Wait until WCSession finishes activating so `notActivated -> activated` never triggers a false Watch switch.
-        guard s.activationState == .activated else { return }
+        let wasPendingUninstall = watchIdentityGuard.pendingUninstallVerification
         let dirPath = (s.isPaired && s.isWatchAppInstalled) ? (s.watchDirectoryURL?.path ?? "") : ""
-        let sig = "\(s.isPaired ? 1 : 0)|\(s.isWatchAppInstalled ? 1 : 0)|\(dirPath)"
-        if let prev = lastWatchIdentitySignature, prev != sig {
-            if !s.isPaired {
-                handlePairedWatchChanged(reason: "unpaired")
-            } else if !s.isWatchAppInstalled {
-                handlePairedWatchChanged(reason: "app_uninstalled")
-            } else if !dirPath.isEmpty && !prev.hasSuffix("|\(dirPath)") {
-                handlePairedWatchChanged(reason: "identity_changed")
+        let decision = watchIdentityGuard.evaluate(
+            isActivated: s.activationState == .activated,
+            isPaired: s.isPaired,
+            isWatchAppInstalled: s.isWatchAppInstalled,
+            watchDirectoryPath: dirPath
+        )
+        switch decision {
+        case .ignore:
+            return
+        case .ok:
+            if s.isWatchAppInstalled && pendingContextSummary != nil {
+                flushPendingContextIfReady(force: wasPendingUninstall)
             }
+        case .pendingUninstall:
+            // Do NOT retire active Watch session on a transient/stuck `isWatchAppInstalled == false` reading
+            // (observed on iOS 27.2 right after Watch becomes unreachable while Watch RPC remains alive).
+            if !wasPendingUninstall {
+                flightLog.log(
+                    "watch_install_suspect",
+                    sid: watchSessionGate.activeSessionId,
+                    req: watchSessionGate.activeReqId > 0 ? watchSessionGate.activeReqId : nil,
+                    bg: isEffectivelyInBackground,
+                    reason: "inst=0",
+                    extra: "paired=\(s.isPaired ? 1 : 0) r=\(s.isReachable ? 1 : 0)"
+                )
+            }
+        case .retire(let reason):
+            handlePairedWatchChanged(reason: reason)
         }
-        lastWatchIdentitySignature = sig
     }
 
     private func handlePairedWatchChanged(reason: String) {
+        clearPendingContextRetry()
         let oldSession = watchSessionGate.activeSessionId
         let oldReq = watchSessionGate.activeReqId
         watchSessionGate.retireCurrentSession()
@@ -543,8 +565,8 @@ final class RelayService: NSObject, ObservableObject {
             loadStoredPin()
         }
         if useTLS && pinnedFingerprintHex.isEmpty && pinLoadBlockedByLock {
-            lastError = "手机尚未首次解锁，暂无法读取配对指纹"
-            transportLabel = "等待首次解锁"
+            lastError = "请先解锁手机以读取配对信息"
+            transportLabel = "等待解锁"
             if !refreshQueue.isEmpty {
                 completePendingRefreshes(with: latestSummary, status: .offline)
             }
@@ -654,6 +676,7 @@ final class RelayService: NSObject, ObservableObject {
         stopWatchStreamWindow(tearDownIfBackground: false)
         dataAgeLabel = stateMachine.ageLabel()
         refreshWatchFlags()
+        flushPendingContextIfReady(force: false)
         if pinLoadBlockedByLock {
             loadStoredPin()
         }
@@ -662,6 +685,7 @@ final class RelayService: NSObject, ObservableObject {
             retryAttempt = 0
             connect(advanceEndpoint: false)
         } else {
+            startPingLoop()
             sendPingProbe(timeoutSeconds: 3.0)
         }
     }
@@ -744,7 +768,7 @@ final class RelayService: NSObject, ObservableObject {
         cancelWinningConnection()
         isConnected = false
         isSwitchingChannel = false
-        transportLabel = "后台静默保留缓存"
+        transportLabel = "已休眠，保留上次画面"
     }
 
     private func beginRefreshBackgroundTaskIfNeeded() {
@@ -856,7 +880,7 @@ final class RelayService: NSObject, ObservableObject {
             }
             self.stopWatchStreamWindow(tearDownIfBackground: true)
         }
-        transportLabel = useTLS ? "手表亮屏实时流（TLS · \(activeChannelLabel)）" : "手表亮屏实时流（\(activeChannelLabel)）"
+        transportLabel = "正在为手表更新（\(activeChannelLabel)）"
     }
 
     func handleWatchStopRequest(replyBox: WatchReplyBox? = nil, watchSessionId: String? = nil, reqId: UInt64? = nil) {
@@ -873,6 +897,7 @@ final class RelayService: NSObject, ObservableObject {
             ))
             return
         case .preStopped(let sid, let rid):
+            watchIdentityGuard.confirmWatchAlive()
             debugLog("watch_prestop", closeReason: "cross_session", stopSource: "watch_stop")
             replyBox?.reply(WatchRefreshProtocol.makeReply(
                 status: .stopped,
@@ -884,6 +909,7 @@ final class RelayService: NSObject, ObservableObject {
             ))
             return
         case .stop(let sid, let rid):
+            watchIdentityGuard.confirmWatchAlive()
             stoppedSession = sid
             stoppedReqId = rid
         }
@@ -942,7 +968,7 @@ final class RelayService: NSObject, ObservableObject {
                 cancelWinningConnection()
                 isConnected = false
                 isSwitchingChannel = false
-                transportLabel = "后台静默保留缓存"
+                transportLabel = "已休眠，保留上次画面"
             }
         }
         endRefreshBackgroundTaskIfNeeded()
@@ -951,7 +977,7 @@ final class RelayService: NSObject, ObservableObject {
     /// Unified Watch -> iPhone `sync` RPC.
     /// - New `req_id` (wake / manual / mode change / post-`.stopped` renewal): opens or resumes the TLS stream
     ///   for `watchStreamWindowSeconds` (18s) and waits for a fresh server frame + heartbeat negotiation.
-    /// - Reused active `req_id` (periodic Balanced/Turbo `sync`): zero-reconnect in-memory snapshot +
+    /// - Reused active `req_id` (periodic Balanced `sync`): zero-reconnect in-memory snapshot +
     ///   `upstream_age_sec` + `upstream_gen` + `scan_ok` reply.
     func handleWatchSyncRequest(replyBox: WatchReplyBox, watchSessionId: String? = nil, reqId: UInt64? = nil, heartbeatSec: Int? = nil) {
         if userRequestedStop {
@@ -978,7 +1004,6 @@ final class RelayService: NSObject, ObservableObject {
             }
         }()
         flightLog.log("sync_rx", sid: watchSessionId, req: reqId, hb: heartbeatSec, bg: bg, bgRem: bgRemainSec(), reason: decTag)
-        var startingNewStream = false
         switch decision {
         case .ignore:
             let expiredActive = (watchSessionId == watchSessionGate.activeSessionId
@@ -993,6 +1018,8 @@ final class RelayService: NSObject, ObservableObject {
             ))
             return
         case .idempotent:
+            watchIdentityGuard.confirmWatchAlive()
+            flushPendingContextIfReady(force: false)
             let live = isConnected && connection != nil && activeStreamLeaseTask != nil
             guard refreshQueue.isEmpty else {
                 replyBox.reply(WatchRefreshProtocol.makeReply(
@@ -1022,6 +1049,8 @@ final class RelayService: NSObject, ObservableObject {
             ))
             return
         case .accept(let supersedePrevious):
+            watchIdentityGuard.confirmWatchAlive()
+            flushPendingContextIfReady(force: false)
             if supersedePrevious {
                 activeStreamLeaseTask?.cancel()
                 activeStreamLeaseTask = nil
@@ -1038,22 +1067,15 @@ final class RelayService: NSObject, ObservableObject {
                     )
                 }
             }
-            startingNewStream = true
         }
 
-        let requestedHb = WatchSyncMode.clampHeartbeatSec(heartbeatSec)
-        if startingNewStream || requestedHb != activeWatchHeartbeatSec {
-            negotiatedHeartbeatSec = nil
-            latestScanAgeSec = nil
-            latestScanOk = nil
-        }
-        activeWatchHeartbeatSec = requestedHb
+        negotiatedHeartbeatSec = nil
+        latestScanAgeSec = nil
+        latestScanOk = nil
+        activeWatchHeartbeatSec = WatchSyncMode.clampHeartbeatSec(heartbeatSec)
 
         if bg && isWatchStreamingInBackground {
             // Rotate to a freshly bounded background task once per Watch-initiated 18s window.
-            streamWindowTask?.cancel()
-            streamWindowTask = nil
-            isWatchStreamingInBackground = false
             endRefreshBackgroundTaskIfNeeded()
         }
         beginRefreshBackgroundTaskIfNeeded()
@@ -1078,29 +1100,28 @@ final class RelayService: NSObject, ObservableObject {
             }
         }
         #endif
-        if let waveToken = refreshQueue.enqueue(replyBox) {
-            refreshTimeoutTask?.cancel()
-            refreshTimeoutTask = Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(self?.watchRefreshTimeoutSeconds ?? 6.0))
-                guard !Task.isCancelled, let self else { return }
-                let sid = self.watchSessionGate.activeSessionId
-                let rid = self.watchSessionGate.activeReqId > 0 ? self.watchSessionGate.activeReqId : nil
-                if self.refreshQueue.completeIfCurrent(
-                    token: waveToken,
-                    status: .timeout,
-                    summary: self.latestSummary,
-                    watchSessionId: sid,
-                    reqId: rid,
-                    effectiveHbSec: nil,
-                    relayEpoch: self.relayEpoch
-                ) {
-                    self.debugLog("refresh_timeout", closeReason: "6s_timeout", stopSource: "refresh_timeout")
-                    self.retireActiveWatchStream()
-                    if !self.isEffectivelyInBackground, self.isConnected, self.connection != nil {
-                        self.sendResumeFrame()
-                    }
-                    self.finalizeRefreshTransportIfBackgrounded(keepStreamAlive: false)
+        let waveToken = refreshQueue.enqueue(replyBox)
+        refreshTimeoutTask?.cancel()
+        refreshTimeoutTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(self?.watchRefreshTimeoutSeconds ?? 6.0))
+            guard !Task.isCancelled, let self else { return }
+            let sid = self.watchSessionGate.activeSessionId
+            let rid = self.watchSessionGate.activeReqId > 0 ? self.watchSessionGate.activeReqId : nil
+            if self.refreshQueue.completeIfCurrent(
+                token: waveToken,
+                status: .timeout,
+                summary: self.latestSummary,
+                watchSessionId: sid,
+                reqId: rid,
+                effectiveHbSec: nil,
+                relayEpoch: self.relayEpoch
+            ) {
+                self.debugLog("refresh_timeout", closeReason: "6s_timeout", stopSource: "refresh_timeout")
+                self.retireActiveWatchStream()
+                if !self.isEffectivelyInBackground, self.isConnected, self.connection != nil {
+                    self.sendResumeFrame()
                 }
+                self.finalizeRefreshTransportIfBackgrounded(keepStreamAlive: false)
             }
         }
 
@@ -1213,7 +1234,7 @@ final class RelayService: NSObject, ObservableObject {
         lastInboundAt = Date()
         lastInboundMono = monoClock.now
         flightLog.log("conn_ready", bg: isEffectivelyInBackground, bgRem: bgRemainSec(), extra: useTLS ? "tls=1" : "tls=0")
-        transportLabel = useTLS ? "已连接（TLS · \(activeChannelLabel)）" : "已连接（\(activeChannelLabel)）"
+        transportLabel = "已连接 · \(activeChannelLabel)"
 
         sendResumeFrame()
         startReceiving()
@@ -1283,7 +1304,7 @@ final class RelayService: NSObject, ObservableObject {
         let jitter = Double.random(in: 0...1)
         let delay = RelayEndpointPlan.backoffDelay(attempt: retryAttempt, jitterSample: jitter)
         retryAttempt += 1
-        transportLabel = "后台静默续传（保留缓存）"
+        transportLabel = "准备重新连接…"
 
         retryTask?.cancel()
         retryTask = Task { @MainActor [weak self] in
@@ -1400,7 +1421,7 @@ final class RelayService: NSObject, ObservableObject {
                     flightLog.log("snap_apply", sid: watchSessionGate.activeSessionId, req: watchSessionGate.activeReqId > 0 ? watchSessionGate.activeReqId : nil, seq: summary.seq, hb: negotiatedHeartbeatSec, scanOk: env.scanOk, bg: isEffectivelyInBackground, extra: "n=\(summary.agents.count)")
                     pushToWatch(summary)
                     sendAlertsIfNeeded(summary)
-                    transportLabel = useTLS ? "已连接（TLS · \(activeChannelLabel)）" : "已连接（\(activeChannelLabel)）"
+                    transportLabel = "已连接 · \(activeChannelLabel)"
                     dataAgeLabel = stateMachine.ageLabel()
                     if !refreshQueue.isEmpty {
                         completePendingRefreshes(with: summary, status: .live)
@@ -1409,7 +1430,7 @@ final class RelayService: NSObject, ObservableObject {
                     flightLog.log("snap_stale", seq: env.seq, bg: isEffectivelyInBackground)
                     break
                 case .incompatibleVersion(let v):
-                    lastError = "协议版本不兼容：服务端 v\(v)"
+                    lastError = "电脑端版本过旧，请更新后再连"
                 }
                 syncCounters()
             case .unknown:
@@ -1421,19 +1442,84 @@ final class RelayService: NSObject, ObservableObject {
     /// Durable WatchConnectivity context update (works even when Watch sleeps / `isReachable == false`).
     /// Passive `sendMessage` pushes were removed because iOS background execution rarely delivers them.
     func pushToWatch(_ summary: WatchSummary) {
-        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        guard WCSession.isSupported() else {
+            flightLog.log("ctx_skip", seq: summary.seq, bg: isEffectivelyInBackground, reason: "unsupported")
+            return
+        }
         let session = WCSession.default
-        guard let context = try? summary.toApplicationContextDictionary() else { return }
+        guard session.activationState == .activated else {
+            pendingContextSummary = summary
+            flightLog.log("ctx_skip", sid: watchSessionGate.activeSessionId, req: watchSessionGate.activeReqId > 0 ? watchSessionGate.activeReqId : nil, seq: summary.seq, bg: isEffectivelyInBackground, reason: "st=\(session.activationState.rawValue)")
+            scheduleContextRetryIfNeeded()
+            return
+        }
+        let context: [String: Any]
+        do {
+            context = try summary.toApplicationContextDictionary()
+        } catch {
+            flightLog.log("ctx_skip", sid: watchSessionGate.activeSessionId, req: watchSessionGate.activeReqId > 0 ? watchSessionGate.activeReqId : nil, seq: summary.seq, bg: isEffectivelyInBackground, reason: "encode_e=\((error as NSError).code)")
+            return
+        }
         do {
             try session.updateApplicationContext(context)
+            clearPendingContextRetry()
             watchPushCount += 1
             flightLog.log("ctx_tx", sid: watchSessionGate.activeSessionId, req: watchSessionGate.activeReqId > 0 ? watchSessionGate.activeReqId : nil, seq: summary.seq, bg: isEffectivelyInBackground)
         } catch {
+            let code = (error as NSError).code
+            flightLog.log(
+                "ctx_err",
+                sid: watchSessionGate.activeSessionId,
+                req: watchSessionGate.activeReqId > 0 ? watchSessionGate.activeReqId : nil,
+                seq: summary.seq,
+                bg: isEffectivelyInBackground,
+                reason: "e=\(code)",
+                extra: "paired=\(session.isPaired ? 1 : 0) inst=\(session.isWatchAppInstalled ? 1 : 0) r=\(session.isReachable ? 1 : 0)"
+            )
+            if code == WCError.Code.watchAppNotInstalled.rawValue {
+                pendingContextSummary = summary
+                lastContextRetryAt = monoClock.now
+                scheduleContextRetryIfNeeded()
+            }
             // Transient WC background/not-installed errors should not alarm when app is unreachable.
             if session.isWatchAppInstalled {
-                lastTransientError = "Watch 上下文待补推"
+                lastTransientError = "正在同步到手表"
             }
         }
+    }
+
+    private func clearPendingContextRetry() {
+        pendingContextSummary = nil
+        contextRetryTask?.cancel()
+        contextRetryTask = nil
+        contextRetryBudget.clear()
+        lastContextRetryAt = nil
+    }
+
+    private func scheduleContextRetryIfNeeded() {
+        guard pendingContextSummary != nil, contextRetryTask == nil else { return }
+        guard let delay = contextRetryBudget.recordFailureAndNextDelay() else { return }
+        contextRetryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self else { return }
+            self.contextRetryTask = nil
+            guard let latest = self.pendingContextSummary else { return }
+            self.pushToWatch(latest)
+        }
+    }
+
+    private func flushPendingContextIfReady(force: Bool) {
+        guard let latest = pendingContextSummary else { return }
+        let elapsed: TimeInterval? = lastContextRetryAt.map { last in
+            let d = last.duration(to: monoClock.now)
+            return Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
+        }
+        guard contextRetryBudget.consumeFlush(forceRecovery: force, elapsedSinceLastAttemptSec: elapsed) else {
+            return
+        }
+        contextRetryTask?.cancel()
+        contextRetryTask = nil
+        pushToWatch(latest)
     }
 
     func pushDemoSnapshotToWatch() {
@@ -1448,6 +1534,7 @@ final class RelayService: NSObject, ObservableObject {
         retryAttempt = 0
         retryTask?.cancel()
         retryTask = nil
+        clearPendingContextRetry()
         cancelBackgroundGrace()
         completePendingRefreshes(with: nil, status: .unpaired)
         cancelActiveRace()
@@ -1501,7 +1588,7 @@ final class RelayService: NSObject, ObservableObject {
             retryAttempt = 0
             saveConnectionSettings()
             lastError = nil
-            transportLabel = "已扫码配对（\(parsed.plan.hosts.count) 个通道），正在并发建连…"
+            transportLabel = "已扫码配对，正在连接…"
             connect(advanceEndpoint: false)
             return true
         }
@@ -1542,7 +1629,13 @@ final class RelayService: NSObject, ObservableObject {
 
 extension RelayService: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        let errCode = error.map { ($0 as NSError).code }
+        let stateRaw = activationState.rawValue
+        let flags = (activationState == .activated)
+            ? "paired=\(session.isPaired ? 1 : 0) inst=\(session.isWatchAppInstalled ? 1 : 0) r=\(session.isReachable ? 1 : 0)"
+            : "paired=unk inst=unk r=unk"
         Task { @MainActor in
+            self.flightLog.log("wc_act", bg: self.isEffectivelyInBackground, reason: "st=\(stateRaw)", extra: flags + (errCode.map { " e=\($0)" } ?? ""))
             self.refreshWatchFlags()
             if let summary = self.latestSummary {
                 self.pushToWatch(summary)
@@ -1567,6 +1660,9 @@ extension RelayService: WCSessionDelegate {
         Task { @MainActor in
             self.flightLog.log("reach_change", bg: self.isEffectivelyInBackground, reason: reachable ? "reachable" : "unreachable")
             self.refreshWatchFlags()
+            if reachable {
+                self.flushPendingContextIfReady(force: false)
+            }
         }
     }
 

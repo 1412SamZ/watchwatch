@@ -653,29 +653,25 @@ public struct WatchSummary: Codable, Sendable, Equatable {
 public enum WatchSyncMode: String, CaseIterable, Codable, Sendable, Equatable {
     case eco
     case balanced
-    case turbo
 
     public var displayName: String {
         switch self {
-        case .eco: return "省电（Eco）"
-        case .balanced: return "普通（Balanced）"
-        case .turbo: return "Turbo（3s）"
+        case .eco: return "省电"
+        case .balanced: return "均衡"
         }
     }
 
     public var shortLabel: String {
         switch self {
         case .eco: return "省电"
-        case .balanced: return "普通 6s"
-        case .turbo: return "Turbo 3s"
+        case .balanced: return "均衡"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .eco: return "仅拉首帧 · 零心跳"
-        case .balanced: return "6s 轻心跳 · 默认"
-        case .turbo: return "3s 轻心跳 · 较高耗电"
+        case .eco: return "仅抬腕时更新"
+        case .balanced: return "亮屏保持最新 · 默认"
         }
     }
 
@@ -683,7 +679,6 @@ public enum WatchSyncMode: String, CaseIterable, Codable, Sendable, Equatable {
         switch self {
         case .eco: return nil
         case .balanced: return "推荐"
-        case .turbo: return "极客"
         }
     }
 
@@ -691,8 +686,15 @@ public enum WatchSyncMode: String, CaseIterable, Codable, Sendable, Equatable {
         switch self {
         case .eco: return nil
         case .balanced: return 6
-        case .turbo: return 3
         }
+    }
+
+    /// Migrates persisted legacy values (e.g. removed `"turbo"`) safely to `.balanced`.
+    public static func fromStoredRawValue(_ raw: String?) -> WatchSyncMode {
+        guard let raw, let mode = WatchSyncMode(rawValue: raw) else {
+            return .balanced
+        }
+        return mode
     }
 
     public static func clampHeartbeatSec(_ raw: Int?) -> Int? {
@@ -733,7 +735,7 @@ public enum WatchStreamPolicy {
     }
 
     /// Returns true when Watch should send its next periodic in-lease `sync` RPC
-    /// for Balanced (6s) or Turbo (3s). Eco / `nil` always returns `false`.
+    /// for Balanced (6s) or any negotiated cadence. Eco / `nil` always returns `false`.
     public static func isSyncDue(
         isSceneActive: Bool,
         hasActiveLease: Bool,
@@ -809,6 +811,143 @@ public enum WatchLeaseState: Equatable, Sendable {
         case .idle:
             return nil
         }
+    }
+}
+
+/// Visual presentation phase decoupled from network HUD / watchdog timers.
+/// Prevents bright stale frames from flashing on wrist-raise before fresh confirmation arrives.
+public enum WatchPresentationPhase: String, Equatable, Sendable {
+    case resting
+    case waking
+    case ready
+    case cached
+
+    /// Returns the immediate phase when Watch becomes active (normal luminance).
+    /// Demo snapshots return straight to `.ready` instead of staying stuck in `.resting`.
+    public static func onSceneActivated(
+        isLuminanceReduced: Bool,
+        isDemo: Bool,
+        hasDebugPhaseOverride: Bool,
+        current: WatchPresentationPhase
+    ) -> WatchPresentationPhase {
+        if hasDebugPhaseOverride { return current }
+        if isLuminanceReduced { return .resting }
+        return isDemo ? .ready : .waking
+    }
+
+    /// 18 unique cozy office wake-up phrases (deduplicated from the 20 user-approved picks).
+    public static let wakePhrases: [String] = [
+        "开灯中…", "探个头…", "叫醒中…", "瞄一眼…", "冒个泡…", "点名中…",
+        "揉揉眼…", "伸懒腰…", "上工中…", "串个门…", "探头中…", "偷偷看…",
+        "查岗中…", "来啦…", "敲敲门…", "揉眼中…", "开门啦…", "嗨呀…",
+    ]
+
+    public static func wakePhrase(at index: Int) -> String {
+        let count = wakePhrases.count
+        let normalized = ((index % count) + count) % count
+        return wakePhrases[normalized]
+    }
+}
+
+/// Bounded coalescing retry budget for WatchConnectivity `updateApplicationContext` (`e=7006`).
+/// Opportunistic flushes never reset the attempt budget; only success or a real install-recovery event does.
+public struct WatchContextRetryBudget: Sendable, Equatable {
+    public let delaysSeconds: [TimeInterval]
+    public private(set) var attemptsUsed: Int = 0
+    public private(set) var hasPending: Bool = false
+
+    public init(delaysSeconds: [TimeInterval] = [3.0, 8.0, 20.0, 60.0]) {
+        self.delaysSeconds = delaysSeconds
+    }
+
+    public mutating func clear() {
+        hasPending = false
+        attemptsUsed = 0
+    }
+
+    /// Records a retryable failure (`e=7006` / not activated) and returns the next backoff delay, or `nil` when exhausted.
+    public mutating func recordFailureAndNextDelay() -> TimeInterval? {
+        hasPending = true
+        guard attemptsUsed < delaysSeconds.count else { return nil }
+        let delay = delaysSeconds[attemptsUsed]
+        attemptsUsed += 1
+        return delay
+    }
+
+    /// Decides whether an opportunistic trigger (`app_active`, `reach_change`, Watch RPC) or recovery event (`force=true`)
+    /// should flush the pending snapshot now without resetting the budget on opportunistic triggers.
+    public mutating func consumeFlush(
+        forceRecovery: Bool,
+        elapsedSinceLastAttemptSec: TimeInterval?,
+        minOpportunisticIntervalSec: TimeInterval = 10.0
+    ) -> Bool {
+        guard hasPending else { return false }
+        if forceRecovery {
+            attemptsUsed = 0
+            return true
+        }
+        guard attemptsUsed < delaysSeconds.count else { return false }
+        if let elapsed = elapsedSinceLastAttemptSec, elapsed < minOpportunisticIntervalSec {
+            return false
+        }
+        attemptsUsed += 1
+        return true
+    }
+}
+
+/// Guards iPhone-side Watch session identity against transient `isWatchAppInstalled == false`
+/// readings (observed on iOS 27.2 right after Watch becomes unreachable) while preserving
+/// real unpair and reinstall-directory-change retirement.
+public struct WatchIdentityGuard: Sendable, Equatable {
+    public enum Decision: Equatable, Sendable {
+        case ignore
+        case ok
+        case pendingUninstall
+        case retire(reason: String)
+    }
+
+    public private(set) var hasConfirmedPaired: Bool = false
+    public private(set) var lastConfirmedDirPath: String = ""
+    public private(set) var pendingUninstallVerification: Bool = false
+
+    public init() {}
+
+    public mutating func evaluate(
+        isActivated: Bool,
+        isPaired: Bool,
+        isWatchAppInstalled: Bool,
+        watchDirectoryPath: String
+    ) -> Decision {
+        guard isActivated else { return .ignore }
+        if !isPaired {
+            pendingUninstallVerification = false
+            lastConfirmedDirPath = ""
+            if hasConfirmedPaired {
+                hasConfirmedPaired = false
+                return .retire(reason: "unpaired")
+            }
+            return .ok
+        }
+        hasConfirmedPaired = true
+        if !isWatchAppInstalled {
+            pendingUninstallVerification = true
+            return .pendingUninstall
+        }
+        pendingUninstallVerification = false
+        guard !watchDirectoryPath.isEmpty else {
+            return .ok
+        }
+        if !lastConfirmedDirPath.isEmpty && lastConfirmedDirPath != watchDirectoryPath {
+            lastConfirmedDirPath = watchDirectoryPath
+            return .retire(reason: "identity_changed")
+        }
+        lastConfirmedDirPath = watchDirectoryPath
+        return .ok
+    }
+
+    /// Clears a pending uninstall suspicion once a valid Watch->iPhone RPC arrives.
+    public mutating func confirmWatchAlive() {
+        pendingUninstallVerification = false
     }
 }
 
@@ -1067,30 +1206,29 @@ public final class WatchReplyBox: @unchecked Sendable {
     }
 }
 
-/// Generation-guarded waiter queue shared by `RelayService` and unit tests so
-/// stale timeout / UIBackgroundTask expiration callbacks can never cancel a newer refresh wave.
+/// Single-slot generation-tagged waiter for Watch->iPhone sync RPCs.
+/// Because Watch is single-flight and `RelayWatchSessionGate` drains prior waves on supersede,
+/// only one waiter can ever be pending; replacing it replies `.ignored` so no RPC hangs.
 public struct WatchRefreshQueue: Sendable {
     public private(set) var generation: UInt64 = 0
-    private var waiters: [WatchReplyBox] = []
+    private var waiter: WatchReplyBox?
 
     public init() {}
 
-    public var isEmpty: Bool { waiters.isEmpty }
-    public var count: Int { waiters.count }
+    public var isEmpty: Bool { waiter == nil }
+    public var count: Int { waiter == nil ? 0 : 1 }
 
-    /// Enqueues a waiter. Returns the wave generation if a new wave started (caller should arm timeout),
-    /// or `nil` if joining an already active wave.
-    public mutating func enqueue(_ waiter: WatchReplyBox) -> UInt64? {
-        let startingNewWave = waiters.isEmpty
-        if startingNewWave {
-            generation &+= 1
+    /// Stores `box` as the active waiter, superseding any stale waiter with `.ignored`.
+    public mutating func enqueue(_ box: WatchReplyBox) -> UInt64 {
+        if let prev = waiter {
+            prev.reply(WatchRefreshProtocol.makeReply(status: .ignored, summary: nil))
         }
-        waiters.append(waiter)
-        return startingNewWave ? generation : nil
+        generation &+= 1
+        waiter = box
+        return generation
     }
 
-    /// Completes the active wave and replies once to every waiter.
-    /// Returns true if any waiters were completed.
+    /// Completes the active waiter once and clears the slot.
     @discardableResult
     public mutating func complete(
         status: WatchRefreshStatus,
@@ -1104,11 +1242,10 @@ public struct WatchRefreshQueue: Sendable {
         upstreamGen: UInt64? = nil,
         relayEpoch: String? = nil
     ) -> Bool {
-        guard !waiters.isEmpty else { return false }
+        guard let active = waiter else { return false }
+        waiter = nil
         generation &+= 1
-        let drained = waiters
-        waiters.removeAll()
-        let payload = WatchRefreshProtocol.makeReply(
+        active.reply(WatchRefreshProtocol.makeReply(
             status: status,
             summary: summary,
             watchSessionId: watchSessionId,
@@ -1119,14 +1256,11 @@ public struct WatchRefreshQueue: Sendable {
             upstreamAgeSec: upstreamAgeSec,
             upstreamGen: upstreamGen,
             relayEpoch: relayEpoch
-        )
-        for waiter in drained {
-            waiter.reply(payload)
-        }
+        ))
         return true
     }
 
-    /// Completes ONLY if `token` still matches the active wave generation (rejects stale expiration/timeout).
+    /// Completes ONLY if `token` still matches the active wave generation.
     @discardableResult
     public mutating func completeIfCurrent(
         token: UInt64,
@@ -1141,7 +1275,7 @@ public struct WatchRefreshQueue: Sendable {
         upstreamGen: UInt64? = nil,
         relayEpoch: String? = nil
     ) -> Bool {
-        guard token == generation, !waiters.isEmpty else { return false }
+        guard token == generation, waiter != nil else { return false }
         return complete(
             status: status,
             summary: summary,
