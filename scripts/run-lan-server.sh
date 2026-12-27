@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SERVER_BIN="${REPO_ROOT}/.build/release/watchwatch-server"
+SERVER_BIN="${WW_SERVER_BIN:-${REPO_ROOT}/.build/release/watchwatch-server}"
 
 PORT=47821
 SESSION_ID="ww-local-mac-01"

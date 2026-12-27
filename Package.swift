@@ -11,6 +11,7 @@ let package = Package(
     products: [
         .library(name: "WatchWatchCore", targets: ["WatchWatchCore"]),
         .executable(name: "watchwatch-server", targets: ["WatchWatchServer"]),
+        .executable(name: "WatchWatchMac", targets: ["WatchWatchMac"]),
     ],
     targets: [
         .target(
@@ -21,6 +22,11 @@ let package = Package(
             name: "WatchWatchServer",
             dependencies: ["WatchWatchCore"],
             path: "Sources/WatchWatchServer"
+        ),
+        .executableTarget(
+            name: "WatchWatchMac",
+            dependencies: ["WatchWatchCore"],
+            path: "Sources/WatchWatchMac"
         ),
         .testTarget(
             name: "WatchWatchCoreTests",

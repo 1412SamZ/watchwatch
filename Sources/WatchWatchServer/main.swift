@@ -59,6 +59,14 @@ struct ServerConfig {
                 i += 1; cfg.tlsP12Path = args[i]
             case "--tls-password":
                 i += 1; cfg.tlsPassword = args[i]
+            case "--tls-password-file":
+                i += 1
+                guard i < args.count,
+                      let pw = try? String(contentsOfFile: args[i], encoding: .utf8) else {
+                    fputs("ERROR: Failed to read --tls-password-file\n", stderr)
+                    exit(1)
+                }
+                cfg.tlsPassword = pw.trimmingCharacters(in: .whitespacesAndNewlines)
             case "--seq-file":
                 i += 1; cfg.seqFilePath = args[i]
             case "--inject-silence-sec":
@@ -84,6 +92,7 @@ struct ServerConfig {
                   --loopback | --lan            Bind to 127.0.0.1 (default) or all LAN interfaces
                   --tls-p12 <path>              Enable TLS with PKCS#12 server identity
                   --tls-password <pw>           PKCS#12 password
+                  --tls-password-file <path>    Read PKCS#12 password from a restricted file (avoids argv exposure)
                   --seq-file <path>             Persist per-session seq counter across server restarts
                   --no-bonjour                  Disable DNS-SD advertisement
                   --inject-silence-sec <sec>    Skip sends after seq 1 for fault testing
@@ -268,9 +277,9 @@ final class WatchWatchServer: @unchecked Sendable {
             case .ready:
                 let mode = self.cfg.tlsP12Path != nil ? "TLS" : "PLAIN"
                 let bind = self.cfg.loopbackOnly ? "127.0.0.1" : "0.0.0.0"
-                print("watchwatch-server READY [\(mode)] \(bind):\(self.cfg.port) session=\(self.cfg.sessionId) scenario=\(self.cfg.scenario) coalesce=\(Int(self.cfg.coalesceSeconds))s heartbeat=\(Int(self.cfg.heartbeatSeconds))s")
+                print("watchwatch-server READY [\(mode)] \(bind):\(self.cfg.port) session=\(self.cfg.sessionId) scenario=\(self.cfg.scenario) coalesce=\(self.cfg.coalesceSeconds)s heartbeat=\(Int(self.cfg.heartbeatSeconds))s")
                 fflush(stdout)
-                self.flightLog?.log("server_ready", seq: self.seq, extra: "sc=\(self.cfg.scenario) co=\(Int(self.cfg.coalesceSeconds))s")
+                self.flightLog?.log("server_ready", seq: self.seq, extra: "sc=\(self.cfg.scenario) co=\(self.cfg.coalesceSeconds)s")
             case .failed(let err):
                 fputs("Listener failed: \(err)\n", stderr)
                 exit(1)
@@ -434,7 +443,7 @@ final class WatchWatchServer: @unchecked Sendable {
 
     private func startTicker() {
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        let interval: Double = 1.0
+        let interval: Double = (cfg.scenario == "file") ? 0.25 : 1.0
         timer.schedule(deadline: .now() + interval, repeating: interval)
         timer.setEventHandler { [weak self] in
             self?.tick()
@@ -457,8 +466,7 @@ final class WatchWatchServer: @unchecked Sendable {
         guard !readyConnections.isEmpty else { return }
         if usesScannedSource {
             let monoNow = clock.now
-            let scanInterval: TimeInterval = (cfg.scenario == "file") ? 1.0 : 2.0
-            let scanDue = lastLocalScanAt.map { elapsedSeconds(from: $0, to: monoNow) >= scanInterval } ?? true
+            let scanDue = (cfg.scenario == "file") ? true : (lastLocalScanAt.map { elapsedSeconds(from: $0, to: monoNow) >= 2.0 } ?? true)
             if scanDue {
                 lastLocalScanAt = monoNow
                 triggerBackgroundScan(pushImmediatelyToNewClient: false)
