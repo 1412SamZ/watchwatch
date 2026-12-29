@@ -400,12 +400,92 @@ public struct ChibiCharacterData: Codable, Sendable, Identifiable {
     public let rows: [String]
     public let roleTokens: ChibiRoleTokens?
     public let headgear: ChibiHeadgearAnchor?
+    /// Optional pack/group label populated dynamically from the bundle's `packName` at load time.
+    public let packGroup: String?
 
     public var isValidGrid: Bool {
         w > 0 && h > 0 && rows.count == h && rows.allSatisfy { $0.count == w }
     }
 
     public var resolvedTitle: String { displayName ?? id }
+
+    public func withPackGroup(_ group: String) -> ChibiCharacterData {
+        ChibiCharacterData(
+            id: id,
+            displayName: displayName,
+            tagline: tagline,
+            w: w,
+            h: h,
+            eyeCenterX: eyeCenterX,
+            eyeCenterY: eyeCenterY,
+            chinY: chinY,
+            crownY: crownY,
+            isDLC: isDLC,
+            providerHints: providerHints,
+            matchKeywords: matchKeywords,
+            palette: palette,
+            eyeToken: eyeToken,
+            leftEyeHex: leftEyeHex,
+            rightEyeHex: rightEyeHex,
+            workingEyes: workingEyes,
+            waitingEyes: waitingEyes,
+            idleEyes: idleEyes,
+            rows: rows,
+            roleTokens: roleTokens,
+            headgear: headgear,
+            packGroup: group
+        )
+    }
+
+    public init(
+        id: String,
+        displayName: String? = nil,
+        tagline: String? = nil,
+        w: Int,
+        h: Int,
+        eyeCenterX: Int,
+        eyeCenterY: Int,
+        chinY: Int,
+        crownY: Int,
+        isDLC: Bool,
+        providerHints: [String],
+        matchKeywords: [String],
+        palette: [String: String],
+        eyeToken: String,
+        leftEyeHex: String? = nil,
+        rightEyeHex: String? = nil,
+        workingEyes: [[Int]],
+        waitingEyes: [[Int]],
+        idleEyes: [[Int]],
+        rows: [String],
+        roleTokens: ChibiRoleTokens? = nil,
+        headgear: ChibiHeadgearAnchor? = nil,
+        packGroup: String? = nil
+    ) {
+        self.id = id
+        self.displayName = displayName
+        self.tagline = tagline
+        self.w = w
+        self.h = h
+        self.eyeCenterX = eyeCenterX
+        self.eyeCenterY = eyeCenterY
+        self.chinY = chinY
+        self.crownY = crownY
+        self.isDLC = isDLC
+        self.providerHints = providerHints
+        self.matchKeywords = matchKeywords
+        self.palette = palette
+        self.eyeToken = eyeToken
+        self.leftEyeHex = leftEyeHex
+        self.rightEyeHex = rightEyeHex
+        self.workingEyes = workingEyes
+        self.waitingEyes = waitingEyes
+        self.idleEyes = idleEyes
+        self.rows = rows
+        self.roleTokens = roleTokens
+        self.headgear = headgear
+        self.packGroup = packGroup
+    }
 }
 
 public struct ChibiCharacterBundle: Codable, Sendable {
@@ -439,7 +519,7 @@ public final class ChibiCharacterPack: @unchecked Sendable {
                let bundle = try? decoder.decode(ChibiCharacterBundle.self, from: data),
                bundle.schemaVersion == 1 {
                 for ch in bundle.characters where ch.isDLC && ch.isValidGrid && seenDLCIds.insert(ch.id).inserted {
-                    dlcs.append(ch)
+                    dlcs.append(ch.packGroup == nil ? ch.withPackGroup(bundle.packName) : ch)
                 }
             }
         }
@@ -473,7 +553,9 @@ public final class ChibiCharacterPack: @unchecked Sendable {
         if let url = bundle.url(forResource: "ai_girls_showcase", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let decoded = try? JSONDecoder().decode(ChibiCharacterBundle.self, from: data) {
-            let valid = decoded.characters.filter { $0.isDLC && $0.isValidGrid }
+            let valid = decoded.characters
+                .filter { $0.isDLC && $0.isValidGrid }
+                .map { $0.packGroup == nil ? $0.withPackGroup(decoded.packName) : $0 }
             if !valid.isEmpty {
                 return valid
             }
@@ -559,7 +641,8 @@ public final class ChibiCharacterPack: @unchecked Sendable {
         extraDLCs: [ChibiCharacterData] = [],
         modularPack: ModularPartPack? = nil,
         customRecipes: [UInt64: ModularCharacterRecipe] = [:],
-        seedOverrides: [UInt64: UInt64] = [:]
+        seedOverrides: [UInt64: UInt64] = [:],
+        pinnedDLCId: String? = nil
     ) -> [AssignedAvatar?] {
         guard !agents.isEmpty else { return [] }
         var assigned: [AssignedAvatar?] = Array(repeating: nil, count: agents.count)
@@ -573,17 +656,24 @@ public final class ChibiCharacterPack: @unchecked Sendable {
         }
 
         var seenIds: Set<String> = []
-        let enabledDLCs = (dlcCharacters + extraDLCs).filter { ch in
-            ch.isDLC && ch.isValidGrid && enabledDLCIds.contains(ch.id) && seenIds.insert(ch.id).inserted
+        let allValidDLCs = (dlcCharacters + extraDLCs).filter { ch in
+            ch.isDLC && ch.isValidGrid && seenIds.insert(ch.id).inserted
         }
+        let enabledDLCs = allValidDLCs.filter { enabledDLCIds.contains($0.id) }
 
         var dlcCounts: [String: Int] = [:]
+
+        // Pass 0: optional protagonist pin locks Desk 0 (index 0) cleanly ahead of auto-matching.
+        if let pinnedDLCId, let pinned = allValidDLCs.first(where: { $0.id == pinnedDLCId }) {
+            assigned[0] = .dlc(pinned)
+            dlcCounts[pinned.id, default: 0] += 1
+        }
 
         // Pass 1: exact provider/keyword match ONLY in forced-match mode (`allowDLCForUnmatched == false`).
         // When `allowDLCForUnmatched == true`, enabled DLCs act strictly as equal random-pool characters (max 1 seat
         // per DLC via Pass 2) instead of force-cloning onto every matching-model desk.
         if !allowDLCForUnmatched && !enabledDLCs.isEmpty {
-            for idx in arrivalOrder {
+            for idx in arrivalOrder where assigned[idx] == nil {
                 let agent = agents[idx]
                 let seedId = seedOverrides[agent.id] ?? agent.id
                 let matches = enabledDLCs.filter { matchesDLC(agent, dlc: $0) }

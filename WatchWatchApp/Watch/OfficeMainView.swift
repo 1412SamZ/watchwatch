@@ -114,6 +114,9 @@ struct OfficeMainView: View {
         .fullScreenCover(isPresented: $showCoverFlow) {
             FigurineCoverFlowView(
                 characters: store.showcaseCharacters.filter { $0.isDLC },
+                pinnedDLCId: store.pinnedDLCId,
+                hapticsEnabled: store.hapticsEnabled,
+                onTogglePin: { store.togglePinDLC($0) },
                 onDismiss: { showCoverFlow = false }
             )
         }
@@ -309,7 +312,9 @@ struct OfficeMainView: View {
                 SpatialTapGesture()
                     .onEnded { value in
                         if let agent = store.agent(at: value.location) {
-                            selectedAgent = agent
+                            if store.handleDeskTap(agent: agent) {
+                                selectedAgent = agent
+                            }
                         } else if store.pageCount > 1 {
                             let next = (store.currentPage + 1) % store.pageCount
                             store.currentPage = next
@@ -589,9 +594,32 @@ struct OfficeMainView: View {
                 }
                 LabeledContent("下班/保留", value: "\(store.idleToLoungeMinutes)m / \(store.loungeExpireHours)h")
                     .font(.system(size: 11))
+                Toggle("触觉反馈", isOn: $store.hapticsEnabled)
+                    .font(.system(size: 11.5))
+                Picker("环境光", selection: $store.ambientMode) {
+                    ForEach(AmbientTimeMode.allCases, id: \.self) { m in
+                        Text(m.label).tag(m)
+                    }
+                }
+                .font(.system(size: 11.5))
             }
             if !store.availableDLCs.isEmpty {
                 Section("DLC 与手办柜") {
+                    if let pinned = store.pinnedDLCCharacter {
+                        HStack {
+                            Image(systemName: "pin.fill")
+                                .font(.system(size: 10))
+                                .foregroundStyle(Color(red: 1.0, green: 0.84, blue: 0.27))
+                            Text("已上桌 · \(pinned.resolvedTitle)")
+                                .font(.system(size: 11))
+                                .lineLimit(1)
+                            Spacer()
+                            Button("取消") { store.pinnedDLCId = nil }
+                                .font(.system(size: 10))
+                                .buttonStyle(.plain)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     NavigationLink {
                         DLCSettingsView(store: store)
                     } label: {
@@ -646,6 +674,7 @@ struct OfficeMainView: View {
 struct DLCSettingsView: View {
     @ObservedObject var store: WatchSessionReceiver
     @State private var thumbCache: [String: CGImage] = [:]
+    @State private var expandedGroups: Set<String> = []
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -671,43 +700,100 @@ struct DLCSettingsView: View {
                 } header: {
                     Text("规则 · 已开 \(store.enabledDLCIds.intersection(Set(store.availableDLCs.map { $0.id })).count)/\(store.availableDLCs.count)")
                 } footer: {
-                    Text("关：仅强制匹配对应模型；开：不强制对应，启用 DLC 进随机池（各最多 1 席，优先于原创）。")
+                    Text("关：按模型匹配；开：混入随机池（各最多 1 席）。点图钉可直接设为 0 号工位主角。")
                         .font(.system(size: 9))
                 }
 
-                Section("自动识别模型开关") {
-                    ForEach(store.availableDLCs) { ch in
-                        let binding = Binding<Bool>(
-                            get: { store.enabledDLCIds.contains(ch.id) },
-                            set: { store.setDLCEnabled(ch.id, enabled: $0) }
-                        )
-                        Toggle(isOn: binding) {
-                            HStack(spacing: 6) {
-                                if let img = thumbnail(for: ch) {
-                                    Image(decorative: img, scale: 1.0)
-                                        .interpolation(.none)
-                                        .resizable()
-                                        .aspectRatio(contentMode: .fit)
-                                        .frame(width: 24, height: 26)
-                                        .background(Color(red: 0x1a / 255.0, green: 0x16 / 255.0, blue: 0x26 / 255.0), in: RoundedRectangle(cornerRadius: 4))
-                                }
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(ch.resolvedTitle)
-                                        .font(.system(size: 11.5, weight: .medium))
-                                        .lineLimit(1)
-                                    Text(ch.matchKeywords.prefix(2).joined(separator: " / "))
-                                        .font(.system(size: 8.5))
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
+                ForEach(store.groupedDLCs, id: \.group) { entry in
+                    let groupEnabledCount = entry.items.filter { store.enabledDLCIds.contains($0.id) }.count
+                    let open = expandedGroups.contains(entry.group)
+                    Section {
+                        Button {
+                            if open {
+                                expandedGroups.remove(entry.group)
+                            } else {
+                                expandedGroups.insert(entry.group)
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: open ? "chevron.down" : "chevron.right")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 10)
+                                Text(entry.group)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .lineLimit(1)
+                                Spacer()
+                                Text("\(groupEnabledCount)/\(entry.items.count)")
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(.secondary)
                             }
                         }
-                        .id(ch.id)
+                        .buttonStyle(.plain)
+
+                        if open {
+                            HStack(spacing: 6) {
+                                Button("本组全开") { store.setGroupDLCsEnabled(entry.group, enabled: true) }
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .frame(maxWidth: .infinity, minHeight: 22)
+                                    .background(Color.white.opacity(0.12), in: Capsule())
+                                    .buttonStyle(.plain)
+                                Button("本组全关") { store.setGroupDLCsEnabled(entry.group, enabled: false) }
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .frame(maxWidth: .infinity, minHeight: 22)
+                                    .background(Color.white.opacity(0.06), in: Capsule())
+                                    .buttonStyle(.plain)
+                            }
+                            .padding(.vertical, 2)
+                            ForEach(entry.items) { ch in
+                                let binding = Binding<Bool>(
+                                    get: { store.enabledDLCIds.contains(ch.id) },
+                                    set: { store.setDLCEnabled(ch.id, enabled: $0) }
+                                )
+                                let isPinned = (store.pinnedDLCId == ch.id)
+                                HStack(spacing: 4) {
+                                    Button {
+                                        store.togglePinDLC(ch.id)
+                                    } label: {
+                                        Image(systemName: isPinned ? "pin.fill" : "pin")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundStyle(isPinned ? Color(red: 1.0, green: 0.84, blue: 0.27) : .secondary)
+                                            .frame(width: 20, height: 24)
+                                    }
+                                    .buttonStyle(.plain)
+                                    Toggle(isOn: binding) {
+                                        HStack(spacing: 5) {
+                                            if let img = thumbnail(for: ch) {
+                                                Image(decorative: img, scale: 1.0)
+                                                    .interpolation(.none)
+                                                    .resizable()
+                                                    .aspectRatio(contentMode: .fit)
+                                                    .frame(width: 22, height: 24)
+                                                    .background(Color(red: 0x1a / 255.0, green: 0x16 / 255.0, blue: 0x26 / 255.0), in: RoundedRectangle(cornerRadius: 4))
+                                            }
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                Text(ch.resolvedTitle)
+                                                    .font(.system(size: 11, weight: .medium))
+                                                    .lineLimit(1)
+                                                Text(ch.matchKeywords.prefix(2).joined(separator: " / "))
+                                                    .font(.system(size: 8.5))
+                                                    .foregroundStyle(.secondary)
+                                                    .lineLimit(1)
+                                            }
+                                        }
+                                    }
+                                }
+                                .id(ch.id)
+                            }
+                        }
                     }
                 }
             }
             .navigationTitle("DLC 定制")
             .onAppear {
+                if expandedGroups.isEmpty, let firstGroup = store.groupedDLCs.first?.group {
+                    expandedGroups.insert(firstGroup)
+                }
                 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("-wwScrollDLCList"),
                    let firstId = store.availableDLCs.first?.id {

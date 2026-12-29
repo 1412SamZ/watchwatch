@@ -1082,6 +1082,82 @@ final class WatchWatchCoreTests: XCTestCase {
         XCTAssertEqual(WatchPresentationPhase.wakePhrase(at: 18), "开灯中…")
     }
 
+    func testHapticAmbientWidgetAndPinning() throws {
+        // 1. HapticEventPlanner: real transition fires, respects cooldown, ignores demo & disabled
+        let planner = HapticEventPlanner(cooldownMs: 1_500)
+        let nowMs: Int64 = 10_000
+        let runA = AgentSnapshot(id: 1, source: "codex", activity: AgentActivity(state: .running), stateSinceMs: nowMs, createdMs: nowMs, toolCalls: 1, tokens: 10)
+        let waitA = AgentSnapshot(id: 1, source: "codex", activity: AgentActivity(state: .requiresAction), stateSinceMs: nowMs, createdMs: nowMs, toolCalls: 1, tokens: 10)
+        let idleA = AgentSnapshot(id: 1, source: "codex", activity: AgentActivity(state: .idle), stateSinceMs: nowMs, createdMs: nowMs, toolCalls: 1, tokens: 10)
+        let sRun = WatchSummary(v: 2, sessionId: "s", seq: 1, nowMs: nowMs, machineName: "m", agents: [runA], isDemo: false)
+        let sWait = WatchSummary(v: 2, sessionId: "s", seq: 2, nowMs: nowMs, machineName: "m", agents: [waitA], isDemo: false)
+        let sIdle = WatchSummary(v: 2, sessionId: "s", seq: 3, nowMs: nowMs, machineName: "m", agents: [idleA], isDemo: false)
+        let sDemo = WatchSummary(v: 2, sessionId: "s", seq: 4, nowMs: nowMs, machineName: "m", agents: [waitA], isDemo: true)
+        XCTAssertEqual(planner.evaluateTransition(previous: sRun, next: sWait, nowMs: nowMs, enabled: true, lastFiredMs: nil), .actionNeeded)
+        XCTAssertNil(planner.evaluateTransition(previous: sRun, next: sWait, nowMs: nowMs + 500, enabled: true, lastFiredMs: nowMs))
+        XCTAssertEqual(planner.evaluateTransition(previous: sRun, next: sIdle, nowMs: nowMs + 2_000, enabled: true, lastFiredMs: nowMs), .completed)
+        let sEmpty = WatchSummary(v: 2, sessionId: "s", seq: 3, nowMs: nowMs, machineName: "m", agents: [], isDemo: false)
+        let sOtherSessionIdle = WatchSummary(v: 2, sessionId: "s2", seq: 1, nowMs: nowMs, machineName: "m", agents: [idleA], isDemo: false)
+        let sOtherSessionWait = WatchSummary(v: 2, sessionId: "s2", seq: 1, nowMs: nowMs, machineName: "m", agents: [waitA], isDemo: false)
+        XCTAssertNil(planner.evaluateTransition(previous: sRun, next: sEmpty, nowMs: nowMs + 2_000, enabled: true, lastFiredMs: nil))
+        XCTAssertNil(planner.evaluateTransition(previous: sRun, next: sOtherSessionIdle, nowMs: nowMs + 2_000, enabled: true, lastFiredMs: nil))
+        XCTAssertNil(planner.evaluateTransition(previous: sIdle, next: sOtherSessionWait, nowMs: nowMs + 2_000, enabled: true, lastFiredMs: nil))
+        XCTAssertNil(planner.evaluateTransition(previous: sRun, next: sWait, nowMs: nowMs, enabled: false, lastFiredMs: nil))
+        XCTAssertNil(planner.evaluateTransition(previous: sRun, next: sDemo, nowMs: nowMs, enabled: true, lastFiredMs: nil))
+
+        // 2. AmbientTimePhase.resolve across 4 day periods
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        func makeDate(hour: Int) -> Date {
+            cal.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: hour, minute: 0))!
+        }
+        XCTAssertEqual(AmbientTimePhase.resolve(mode: .auto, date: makeDate(hour: 7), calendar: cal), .morning)
+        XCTAssertEqual(AmbientTimePhase.resolve(mode: .auto, date: makeDate(hour: 12), calendar: cal), .day)
+        XCTAssertEqual(AmbientTimePhase.resolve(mode: .auto, date: makeDate(hour: 18), calendar: cal), .dusk)
+        XCTAssertEqual(AmbientTimePhase.resolve(mode: .auto, date: makeDate(hour: 23), calendar: cal), .night)
+        XCTAssertEqual(AmbientTimePhase.resolve(mode: .day, date: makeDate(hour: 23), calendar: cal), .day)
+
+        // 3. WidgetSnapshotStore gracefully falls back without App Group entitlement
+        XCTAssertFalse(WidgetSnapshotStore.save(WidgetSnapshot.from(summary: sWait), groupID: nil))
+        XCTAssertTrue(WidgetSnapshotStore.load(groupID: nil).isPlaceholder)
+        XCTAssertEqual(WidgetSnapshot.from(summary: sWait).requiresActionCount, 1)
+
+        // 4. Interaction tracker: tap -> expire -> next mood cycles -> second tap while active opens detail
+        var tracker = OfficeInteractionTracker()
+        XCTAssertFalse(tracker.handleTap(agentId: 42, seed: 0))
+        XCTAssertEqual(tracker.activeMoods[42], .happy)
+        tracker.expireActive(agentId: 42)
+        XCTAssertNil(tracker.activeMoods[42])
+        XCTAssertFalse(tracker.handleTap(agentId: 42, seed: 0))
+        XCTAssertEqual(tracker.activeMoods[42], .shy)
+        XCTAssertTrue(tracker.handleTap(agentId: 42, seed: 0))
+        XCTAssertNil(tracker.activeMoods[42])
+        XCTAssertFalse(tracker.handleTap(agentId: 42, seed: 0))
+        XCTAssertEqual(tracker.activeMoods[42], .sleepy)
+
+        // 5. ChibiCharacterPack.packGroup + pinnedDLCId pins Desk 0 ahead of auto-matching
+        let chibiPack = try ChibiCharacterPack.load(
+            baseURL: repoRoot().appendingPathComponent("Assets/ChibiSprites/characters.json"),
+            dlcURLs: [repoRoot().appendingPathComponent("Assets/ChibiDLC/ai_girls_showcase.json")]
+        )
+        XCTAssertFalse(chibiPack.dlcCharacters.isEmpty)
+        XCTAssertTrue(chibiPack.dlcCharacters.allSatisfy { $0.packGroup != nil })
+        let targetPin = try XCTUnwrap(chibiPack.dlcCharacters.last?.id)
+        let assigned = ChibiCharacterPack.assignAvatars(
+            for: [runA, idleA],
+            baseCharacters: chibiPack.baseCharacters,
+            dlcCharacters: chibiPack.dlcCharacters,
+            enabledDLCIds: [],
+            allowDLCForUnmatched: false,
+            pinnedDLCId: targetPin
+        )
+        if case .dlc(let ch)? = assigned.first {
+            XCTAssertEqual(ch.id, targetPin)
+        } else {
+            XCTFail("Expected Desk 0 to be pinned to \(targetPin)")
+        }
+    }
+
     private func upscaleNearest(_ image: CGImage, factor: Int) -> CGImage? {
         let w = image.width * factor
         let h = image.height * factor

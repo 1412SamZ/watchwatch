@@ -40,6 +40,12 @@
 
 ## 5. 最近变更记录（倒序，更早见归档）
 
+### [2026-12-29] 功能 1–4（WidgetKit 表盘扩展、触觉反馈、DLC 分组/置顶/胡桃阿米娅升级、轻点互动与昼夜环境光）
+- `Added`: `Sources/WatchWatchCore/WidgetSnapshot.swift`（`WidgetSnapshotStore` 可选 App Group 回退、`HapticEventPlanner` 同会话防误触发与 1.5s 节流、`AmbientTimeMode/Phase`、`OfficeInteractionTracker`）；`WatchWatchApp/Widget/`（`WatchWatchWidget` 4 种表盘家族扩展）。
+- `Changed`: `PixtuoidAssets.swift`（动态注入 `packGroup` 与 0 号工位 `pinnedDLCId`）；`PixelOfficeRenderer.swift`（晨/昼/暮/夜天空/楼宇/地板缓存与爱心/星光/Z 互动气泡）；`WatchSessionReceiver.swift`、`FigurineCoverFlowView.swift`、`OfficeMainView.swift`（触觉开关、环境光选择、手办柜与列表图钉置顶、原生可折叠 `Section` 分组、轻点互动+再点进详情）；`scripts/generate-xcodeproj.py`（接入 Widget 目标、`--app-group` plistlib 合并 entitlements 与 `--no-widget` 方案）。
+- `Verified`: `G1 --with-xcode` `PASS`（`33/33` Release 单测、零重连、TLS 固定、`@MainActor` 扫描、Xcode 三端通过且 `WatchWatchWidget.appex` 已嵌入）、`NO_WIDGET_SCHEMES=CLEAN`、`CR` R1 `VERDICT: PASS`、`RV` R3 `APPROVE`（遗留 2 条 Follow-up：entitlements 托管 ID 替换、`lastMoods` 随永久过期清理）；真机 Watch `--no-widget` Release `DEVICE_BUILD=PASS`（推送遇手表熄屏断连 `CoreDeviceError 4000`，待唤醒补推）。
+- `Local-Only`: 第三方本地扩展 DLC 包与配套工具脚本均保持未提交，仅本地加载测试。
+
 ### [2026-12-28] 外部 TestFlight 1.0.0 准备与原生 macOS 菜单栏 App
 - `Added`: `scripts/build-app-icons.py`（1024×1024 RGB 像素图标）、双端 `Assets.xcassets` + `PrivacyInfo.xcprivacy`（`CA92.1`）、`ITSAppUsesNonExemptEncryption=false`、`README.md`、`scripts/package-mac-server.sh`、`Sources/WatchWatchMac/{TLSIdentityManager,MacServerController,WatchWatchMacApp}.swift`、`scripts/build-mac-app.sh`。
 - `Changed`: `Package.swift` 新增 `WatchWatchMac`；`main.swift` 支持 `--tls-password-file`；`generate-xcodeproj.py` 接入图标/隐私与 `--version/--build`（默认 `1.0.0/1`）；`run-lan-server.sh` 支持 `WW_SERVER_BIN`；省电模式页脚文案区分。
@@ -54,5 +60,4 @@
 - `Verified`: 10min 真机压测（W1 `120/120`、W2 `5/5`、W3 `5/5`、W4 `8/8`、`watchdogs=0`）；修复后 `EA0C31E3` 真机 `ctx_tx=14/14`（`ctx_err=0`）、7 轮抬落腕无误拉黑；终版 `G1` R2 `PASS`（`32/32`、`0.909s`）、`Codex RV` R2 `APPROVE`、`DEVICE_RELEASE_BUILD=PASS`、双端 Release 已重装（`PBXPROJ_CLEAN=YES`）。
 
 ### [2026-12-27] 框架精简与模拟端压测修复（详录见归档及 commit `04a2f7e`）
-- `Skill（独立仓）`: `../app-delivery-framework-skill` `main` @ `095e61f`（`.md` `155KB → 11.6KB`、`L0/L1/L2`、`27/27` 单测）；`G1` 去重重复构建，旧 `t1b-run` 报告标 `SUPERSEDED`。
-- `Fixed`: `main.swift`（`maxResumeSeq=1e12` / 坏 `seq` 重置 / `64KB` 出站裁剪 + `sessionId<=256B`）、`LocalAgentScanner.swift`（UTF-8 跨块容错 + `3×3` 单测）；`G1` R3 `PASS`、`RV` R3 `APPROVE`。
+- `Summary`: `app-delivery-framework-skill` 精简至 `11.6KB`（`095e61f`）；修 `main.swift` 坏 `seq`/裁剪与 `LocalAgentScanner` UTF-8 跨块容错（`G1` + `RV` R3 通过）。

@@ -1,6 +1,12 @@
 import CoreGraphics
 import Foundation
 import WatchConnectivity
+#if os(watchOS)
+import WatchKit
+#endif
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 #if canImport(WatchWatchCore)
 import WatchWatchCore
 #endif
@@ -30,6 +36,33 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
             UserDefaults.standard.set(allowDLCForUnmatched, forKey: allowDLCUnmatchedKey)
             renderer?.allowDLCForUnmatched = allowDLCForUnmatched
             loungeThumbCache.removeAll()
+            redrawNow()
+        }
+    }
+    @Published var pinnedDLCId: String? {
+        didSet {
+            guard oldValue != pinnedDLCId else { return }
+            if let pinnedDLCId {
+                UserDefaults.standard.set(pinnedDLCId, forKey: pinnedDLCIdKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: pinnedDLCIdKey)
+            }
+            renderer?.pinnedDLCId = pinnedDLCId
+            loungeThumbCache.removeAll()
+            redrawNow()
+        }
+    }
+    @Published var hapticsEnabled: Bool {
+        didSet {
+            guard oldValue != hapticsEnabled else { return }
+            UserDefaults.standard.set(hapticsEnabled, forKey: hapticsEnabledKey)
+        }
+    }
+    @Published var ambientMode: AmbientTimeMode {
+        didSet {
+            guard oldValue != ambientMode else { return }
+            UserDefaults.standard.set(ambientMode.rawValue, forKey: ambientModeKey)
+            renderer?.ambientMode = ambientMode
             redrawNow()
         }
     }
@@ -177,6 +210,10 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     private var loungeThumbCache: [String: CGImage] = [:]
     private var lastRosterSignature: [String] = []
     private var lifecycleTimer: Timer?
+    private var interactionClearTask: Task<Void, Never>?
+    private var interactionTracker = OfficeInteractionTracker()
+    private let hapticPlanner = HapticEventPlanner()
+    private var lastHapticFiredMs: Int64?
     private var tick: Int = 0
     private var animTimer: Timer?
     private var currentLayout: OfficeLayout = OfficeLayout.compute(viewportWidthPt: 187, viewportHeightPt: 223)
@@ -184,6 +221,9 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     private let cacheKey = "watchwatch.watch.last_summary"
     private let enabledDLCIdsKey = "watchwatch.watch.enabled_dlc_ids"
     private let allowDLCUnmatchedKey = "watchwatch.watch.allow_dlc_unmatched"
+    private let pinnedDLCIdKey = "watchwatch.watch.pinned_dlc_id"
+    private let hapticsEnabledKey = "watchwatch.watch.haptics_enabled"
+    private let ambientModeKey = "watchwatch.watch.ambient_mode"
     private let officeModeKey = "watchwatch.watch.office_mode"
     private let idleMinutesKey = "watchwatch.watch.idle_to_lounge_minutes"
     private let loungeExpireHoursKey = "watchwatch.watch.lounge_expire_hours"
@@ -217,6 +257,11 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
             initialEnabledDLCIds = validDLCIds.contains("deepseek") ? ["deepseek"] : []
         }
         var initialAllowUnmatched = UserDefaults.standard.bool(forKey: allowDLCUnmatchedKey)
+        var initialPinnedDLCId = UserDefaults.standard.string(forKey: pinnedDLCIdKey).flatMap { validDLCIds.contains($0) ? $0 : nil }
+        let initialHapticsEnabled = (UserDefaults.standard.object(forKey: hapticsEnabledKey) as? Bool) ?? true
+        var initialAmbientMode = UserDefaults.standard.string(forKey: ambientModeKey).flatMap(AmbientTimeMode.init(rawValue:)) ?? .auto
+        var debugAmbientOverride: AmbientTimePhase?
+        var debugInteractFirst = false
         var initialOfficeMode = UserDefaults.standard.string(forKey: officeModeKey).flatMap(OfficeWorkMode.init(rawValue:)) ?? .loungeEnabled
         let savedIdleMins = UserDefaults.standard.integer(forKey: idleMinutesKey)
         var initialIdleMins = savedIdleMins > 0 ? savedIdleMins : 30
@@ -285,15 +330,34 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
             let flag = args[idx + 1].lowercased()
             initialAllowUnmatched = (flag == "1" || flag == "true" || flag == "yes")
         }
+        if let idx = args.firstIndex(of: "-wwPinnedDLC"), idx + 1 < args.count {
+            let candidate = args[idx + 1].trimmingCharacters(in: .whitespacesAndNewlines)
+            if validDLCIds.contains(candidate) {
+                initialPinnedDLCId = candidate
+                initialEnabledDLCIds.insert(candidate)
+            }
+        }
+        if let idx = args.firstIndex(of: "-wwAmbientPhase"), idx + 1 < args.count {
+            debugAmbientOverride = AmbientTimePhase(rawValue: args[idx + 1].lowercased())
+            if let debugAmbientOverride, let mode = AmbientTimeMode(rawValue: debugAmbientOverride.rawValue) {
+                initialAmbientMode = mode
+            }
+        }
+        if args.contains("-wwInteractFirst") {
+            debugInteractFirst = true
+        }
         #endif
         let initialShowcaseEnabled = (UserDefaults.standard.object(forKey: showcaseEnabledKey) as? Bool) ?? true
         let initialSyncMode = WatchSyncMode.fromStoredRawValue(UserDefaults.standard.string(forKey: syncModeKey))
         self.summary = initial
         self.activeOfficeSummary = initial
-        self.showcaseCharacters = showcase
+        self.showcaseCharacters = mergedDLCs
         self.availableDLCs = mergedDLCs
         self.enabledDLCIds = initialEnabledDLCIds
         self.allowDLCForUnmatched = initialAllowUnmatched
+        self.pinnedDLCId = initialPinnedDLCId
+        self.hapticsEnabled = initialHapticsEnabled
+        self.ambientMode = initialAmbientMode
         self.officeMode = initialOfficeMode
         self.idleToLoungeMinutes = initialIdleMins
         self.loungeExpireHours = initialExpireHours
@@ -314,7 +378,21 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
             let r = PixelOfficeRenderer(pack: pack, chibiPack: chibiPack, modularPack: modularPack, extraShowcaseDLCs: showcase)
             r.enabledDLCIds = initialEnabledDLCIds
             r.allowDLCForUnmatched = initialAllowUnmatched
+            r.pinnedDLCId = initialPinnedDLCId
+            r.ambientMode = initialAmbientMode
+            #if DEBUG
+            r.ambientPhaseOverride = debugAmbientOverride
+            #endif
             self.renderer = r
+        }
+        #if DEBUG
+        if debugInteractFirst, let firstAgent = initial.agents.first {
+            interactionTracker.setActive(agentId: firstAgent.id, mood: .happy)
+            renderer?.activeInteractions = interactionTracker.activeMoods
+        }
+        #endif
+        if !initial.isDemo {
+            saveWidgetSnapshot(from: initial)
         }
         syncCounters()
         recomputeLifecycleAndRedraw()
@@ -341,6 +419,88 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
 
     func setAllDLCsEnabled(_ enabled: Bool) {
         enabledDLCIds = enabled ? Set(availableDLCs.map { $0.id }) : []
+    }
+
+    func setGroupDLCsEnabled(_ group: String, enabled: Bool) {
+        let ids = Set(availableDLCs.filter { ($0.packGroup ?? "扩展角色") == group }.map(\.id))
+        if enabled {
+            enabledDLCIds.formUnion(ids)
+        } else {
+            enabledDLCIds.subtract(ids)
+        }
+    }
+
+    func togglePinDLC(_ id: String) {
+        if pinnedDLCId == id {
+            pinnedDLCId = nil
+        } else {
+            enabledDLCIds.insert(id)
+            pinnedDLCId = id
+        }
+        playHaptic(.tap)
+    }
+
+    var pinnedDLCCharacter: ChibiCharacterData? {
+        guard let pinnedDLCId else { return nil }
+        return availableDLCs.first { $0.id == pinnedDLCId }
+    }
+
+    var groupedDLCs: [(group: String, items: [ChibiCharacterData])] {
+        var order: [String] = []
+        var buckets: [String: [ChibiCharacterData]] = [:]
+        for ch in availableDLCs {
+            let key = ch.packGroup ?? "扩展角色"
+            if buckets[key] == nil {
+                order.append(key)
+                buckets[key] = []
+            }
+            buckets[key]?.append(ch)
+        }
+        return order.map { ($0, buckets[$0] ?? []) }
+    }
+
+    /// First tap pats the agent (bounce + mood bubble + light click); tapping again within 1.8s opens detail view.
+    func handleDeskTap(agent: AgentSnapshot) -> Bool {
+        if interactionTracker.handleTap(agentId: agent.id, seed: agent.id &+ UInt64(tick)) {
+            interactionClearTask?.cancel()
+            interactionClearTask = nil
+            renderer?.activeInteractions = interactionTracker.activeMoods
+            redrawNow()
+            return true
+        }
+        renderer?.activeInteractions = interactionTracker.activeMoods
+        playHaptic(.tap)
+        redrawNow()
+        interactionClearTask?.cancel()
+        interactionClearTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(1800))
+            guard !Task.isCancelled, let self else { return }
+            self.interactionTracker.expireActive(agentId: agent.id)
+            self.renderer?.activeInteractions = self.interactionTracker.activeMoods
+            self.redrawNow()
+        }
+        return false
+    }
+
+    func playHaptic(_ cue: HapticCue) {
+        guard hapticsEnabled, !isDebugFixture else { return }
+        #if os(watchOS)
+        let device = WKInterfaceDevice.current()
+        switch cue {
+        case .actionNeeded: device.play(.notification)
+        case .completed: device.play(.success)
+        case .failure: device.play(.failure)
+        case .tap: device.play(.click)
+        }
+        #endif
+    }
+
+    private func saveWidgetSnapshot(from latest: WatchSummary) {
+        if WidgetSnapshotStore.save(WidgetSnapshot.from(summary: latest)) {
+            #if canImport(WidgetKit)
+            WidgetCenter.shared.reloadTimelines(ofKind: "WatchWatchComplication")
+            #endif
+        }
     }
 
     var lifecycleConfig: OfficeLifecycleConfig {
@@ -1166,6 +1326,7 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
     @discardableResult
     private func applyIncomingSummary(_ incoming: WatchSummary) -> Bool {
         let beforeAccepted = displayState.acceptedCount
+        let prevSummary = summary
         let changed = displayState.receive(incoming)
         syncCounters()
         guard let latest = displayState.summary, displayState.acceptedCount > beforeAccepted else { return false }
@@ -1173,7 +1334,21 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         if let encoded = try? JSONEncoder().encode(latest) {
             UserDefaults.standard.set(encoded, forKey: cacheKey)
         }
+        if !latest.isDemo {
+            saveWidgetSnapshot(from: latest)
+        }
         if changed {
+            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+            if let cue = hapticPlanner.evaluateTransition(
+                previous: prevSummary,
+                next: latest,
+                nowMs: nowMs,
+                enabled: hapticsEnabled && presentationPhase != .resting,
+                lastFiredMs: lastHapticFiredMs
+            ) {
+                lastHapticFiredMs = nowMs
+                playHaptic(cue)
+            }
             let deferCommit = (presentationPhase == .resting || presentationPhase == .waking)
             recomputeLifecycleAndRedraw(deferVisualCommit: deferCommit)
         }

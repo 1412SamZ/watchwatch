@@ -143,6 +143,14 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
     public let extraShowcaseDLCs: [ChibiCharacterData]
     public var enabledDLCIds: Set<String> = ["deepseek"]
     public var allowDLCForUnmatched: Bool = false
+    /// Optional protagonist DLC pinned directly onto Desk 0 (highest-priority seat).
+    public var pinnedDLCId: String?
+    /// Optional ambient room mood (`auto` follows local clock hour).
+    public var ambientMode: AmbientTimeMode = .auto
+    /// Optional debug override forcing a specific ambient phase for deterministic captures.
+    public var ambientPhaseOverride: AmbientTimePhase?
+    /// Transient tap-to-interact moods keyed by agent ID.
+    public var activeInteractions: [UInt64: OfficeInteractionKind] = [:]
     /// Optional per-agent overrides ready for future custom character creator ("捏人").
     public var customModularRecipes: [UInt64: ModularCharacterRecipe] = [:]
     /// Optional per-agent appearance seeds (bumped after an agent expires and returns fresh).
@@ -225,13 +233,14 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
             lastFrameH = h
         }
 
-        let bgKey = "\(w)x\(h)|p\(pageIndex)|rows\(layout.rows)"
+        let ambientPhase = ambientPhaseOverride ?? AmbientTimePhase.resolve(mode: ambientMode)
+        let bgKey = "\(w)x\(h)|p\(pageIndex)|rows\(layout.rows)|amb:\(ambientPhase.rawValue)"
         var pixelsWrittenThisFrame: Int64 = 0
         var spritesThisFrame = 0
 
         if mode == .v0NaiveBaseline || cachedBgKey != bgKey || cachedBgPixels.count != pixelCount {
             var bg = Array(repeating: PixtuoidTheme.bgFallback, count: pixelCount)
-            spritesThisFrame += bakeStaticRoom(into: &bg, layout: layout, pageIndex: pageIndex)
+            spritesThisFrame += bakeStaticRoom(into: &bg, layout: layout, pageIndex: pageIndex, ambientPhase: ambientPhase)
             pixelsWrittenThisFrame += Int64(pixelCount)
             metrics.backgroundBakes += 1
             if mode == .v1Optimized {
@@ -261,7 +270,8 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
             extraDLCs: extraShowcaseDLCs,
             modularPack: modularPack,
             customRecipes: customModularRecipes,
-            seedOverrides: seedOverrides
+            seedOverrides: seedOverrides,
+            pinnedDLCId: pinnedDLCId
         )
         var assignedById: [UInt64: AssignedAvatar] = [:]
         for (idx, a) in rosterForAssignment.enumerated() where idx < assignedRoster.count {
@@ -305,9 +315,15 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
                 drawSoftGlow(&workingPixels, w: w, h: h, cx: slot.deskOriginX + 14, cy: slot.deskOriginY + 6, radius: 16, color: PixtuoidTheme.lampGlowCool, maxAlpha: 8)
             }
 
+            let interaction = activeInteractions[agent.id]
             if let avatar = assignedAvatar {
-                let stateKey = isAlert ? "waiting" : (isTyping ? "working" : "idle")
-                let bobY = (isTyping && tick % 2 == 1) ? 1 : 0
+                let stateKey: String
+                if let interaction {
+                    stateKey = (interaction == .sleepy) ? "idle" : "waiting"
+                } else {
+                    stateKey = isAlert ? "waiting" : (isTyping ? "working" : "idle")
+                }
+                let bobY: Int = (interaction != nil) ? -2 : ((isTyping && tick % 2 == 1) ? 1 : 0)
                 switch avatar {
                 case .modular(let recipe):
                     if let modPack = modularPack,
@@ -408,8 +424,10 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
                 }
             }
 
-            // Overhead state bubble placed beside head so face & eyes are NEVER blocked!
-            if isAlert {
+            // Overhead state/interaction bubble placed beside head so face & eyes are NEVER blocked!
+            if let interaction {
+                drawInteractionBubble(interaction, into: &workingPixels, w: w, h: h, cx: slot.deskOriginX + 49, topY: slot.originY - 1)
+            } else if isAlert {
                 let bob = (tick % 2 == 0) ? 0 : -1
                 drawAlertBubble(into: &workingPixels, w: w, h: h, cx: slot.deskOriginX + 49, topY: slot.originY + bob)
             } else if isSleeping {
@@ -476,25 +494,64 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         return makeCGImage(pixels: &workingPixels, width: w, height: h)
     }
 
-    private func bakeStaticRoom(into pixels: inout [RGBA8], layout: OfficeLayout, pageIndex: Int) -> Int {
+    private func ambientPalette(for phase: AmbientTimePhase) -> (
+        skyA: RGBA8, skyMid: RGBA8, skyB: RGBA8,
+        showStars: Bool, starAlpha: UInt8,
+        bDark: RGBA8, bLight: RGBA8, windowDensityMod: Int,
+        floorBase: RGBA8, floorAlt: RGBA8, spillRGB: (UInt8, UInt8, UInt8), spillAlpha: Int
+    ) {
+        switch phase {
+        case .morning:
+            return (
+                RGBA8(hex: 0x2b365a), RGBA8(hex: 0x565a86), RGBA8(hex: 0x9b7e8d),
+                false, 0,
+                RGBA8(hex: 0x23263d), RGBA8(hex: 0x353957), 6,
+                RGBA8(hex: 0x323549), RGBA8(hex: 0x383c52), (175, 148, 170), 20
+            )
+        case .day:
+            return (
+                RGBA8(hex: 0x2d4e78), RGBA8(hex: 0x4b749f), RGBA8(hex: 0x769ec2),
+                false, 0,
+                RGBA8(hex: 0x223044), RGBA8(hex: 0x32455f), 8,
+                RGBA8(hex: 0x313647), RGBA8(hex: 0x363d50), (120, 162, 208), 22
+            )
+        case .dusk:
+            return (
+                PixtuoidTheme.nightSkyA, PixtuoidTheme.nightSkyMid, PixtuoidTheme.nightSkyB,
+                true, 150,
+                PixtuoidTheme.buildingDark, PixtuoidTheme.buildingLight, 5,
+                PixtuoidTheme.floorBase, PixtuoidTheme.floorAlt, (120, 102, 175), 18
+            )
+        case .night:
+            return (
+                RGBA8(hex: 0x090b17), RGBA8(hex: 0x11162b), RGBA8(hex: 0x1c213d),
+                true, 210,
+                RGBA8(hex: 0x0c0e18), RGBA8(hex: 0x16192a), 4,
+                RGBA8(hex: 0x232634), RGBA8(hex: 0x272b3a), (92, 112, 168), 14
+            )
+        }
+    }
+
+    private func bakeStaticRoom(into pixels: inout [RGBA8], layout: OfficeLayout, pageIndex: Int, ambientPhase: AmbientTimePhase) -> Int {
         let w = layout.canvasWidth
         let h = layout.canvasHeight
         let winH = layout.windowBottomY - 6
+        let amb = ambientPalette(for: ambientPhase)
         var sprites = 0
 
-        // 1. Twilight dusk sky gradient (deep indigo -> violet -> warm plum horizon)
+        // 1. Time-of-day sky gradient (morning/day/dusk/night) — top-right stays darkened by scrim for watchOS clock!
         for y in 0..<max(1, winH) {
             let t = Double(y) / Double(max(1, winH - 1))
             let c0: RGBA8
             let c1: RGBA8
             let localT: Double
             if t < 0.55 {
-                c0 = PixtuoidTheme.nightSkyA
-                c1 = PixtuoidTheme.nightSkyMid
+                c0 = amb.skyA
+                c1 = amb.skyMid
                 localT = t / 0.55
             } else {
-                c0 = PixtuoidTheme.nightSkyMid
-                c1 = PixtuoidTheme.nightSkyB
+                c0 = amb.skyMid
+                c1 = amb.skyB
                 localT = (t - 0.55) / 0.45
             }
             let sky = RGBA8(
@@ -508,10 +565,12 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
             }
         }
 
-        // Subtle star specks in upper left/center window sky (keep top-right clean for watchOS clock)
-        let stars: [(Int, Int)] = [(16, 4), (32, 8), (54, 5), (72, 9), (118, 6)]
-        for (sx, sy) in stars where sx < w - 76 && sy < winH - 8 {
-            setPixel(&pixels, w: w, h: h, x: sx, y: sy, color: RGBA8(hex: 0xdce4ff, a: 150))
+        // Subtle star specks in dusk/night window sky (keep top-right clean for watchOS clock)
+        if amb.showStars {
+            let stars: [(Int, Int)] = [(16, 4), (32, 8), (54, 5), (72, 9), (118, 6)]
+            for (sx, sy) in stars where sx < w - 76 && sy < winH - 8 {
+                setPixel(&pixels, w: w, h: h, x: sx, y: sy, color: RGBA8(hex: 0xdce4ff, a: amb.starAlpha))
+            }
         }
 
         // 2. City skyline silhouettes + muted windows (top-right clock safe zone kept clean & dark!)
@@ -527,7 +586,7 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         ]
         for (tx, tw, th, lit) in towers {
             guard tx < w else { continue }
-            let bodyColor = lit ? PixtuoidTheme.buildingLight : PixtuoidTheme.buildingDark
+            let bodyColor = lit ? amb.bLight : amb.bDark
             let topY = max(2, winH - th)
             fillRect(&pixels, w: w, h: h, x: tx, y: topY, rw: tw, rh: winH - topY, color: bodyColor)
             var wy = topY + 4
@@ -538,7 +597,7 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
                     seed = (seed &* 1103515245 &+ 12345) & 0x7FFFFFFF
                     // Keep upper-right watchOS clock & share icon band free of distracting windows
                     let inClockZone = (wx >= w - 96) && (wy < 34)
-                    if !inClockZone && (seed % 5 < 2) {
+                    if !inClockZone && (seed % amb.windowDensityMod < 2) {
                         let wc = PixtuoidTheme.cityWindows[(seed / 5) % PixtuoidTheme.cityWindows.count]
                         fillRect(&pixels, w: w, h: h, x: wx, y: wy, rw: 2, rh: 2, color: wc)
                     }
@@ -564,7 +623,8 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
         let fadeW = 28
         for sx in scrimX0..<w {
             let t = min(1.0, Double(sx - scrimX0) / Double(fadeW))
-            let a = UInt8((110.0 * t).rounded())
+            let scrimMax = (ambientPhase == .day || ambientPhase == .morning) ? 148.0 : 110.0
+            let a = UInt8((scrimMax * t).rounded())
             guard a > 0 else { continue }
             fillRect(&pixels, w: w, h: h, x: sx, y: 0, rw: 1, rh: scrimH, color: RGBA8(r: 10, g: 12, b: 22, a: a))
         }
@@ -585,16 +645,16 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
                 var hval = UInt32(truncatingIfNeeded: x &* 374761393 &+ y &* 668265263)
                 hval = (hval ^ (hval >> 13)) &* 1274126177
                 hval = hval ^ (hval >> 16)
-                let base = ((tx + ty) % 2 == 0) ? PixtuoidTheme.floorBase : PixtuoidTheme.floorAlt
+                let base = ((tx + ty) % 2 == 0) ? amb.floorBase : amb.floorAlt
                 pixels[rowStart + x] = (hval & 0xFF) < 5 ? PixtuoidTheme.floorSpeck : base
             }
         }
 
-        // Gentle soft twilight spill along top floor baseboard (replaces hard diagonal polygon edge!)
+        // Gentle soft window light spill along top floor baseboard
         for dy in 0..<24 {
-            let a = UInt8(max(0, 18 - (dy * 18) / 24))
+            let a = UInt8(max(0, amb.spillAlpha - (dy * amb.spillAlpha) / 24))
             guard a > 0 else { break }
-            fillRect(&pixels, w: w, h: h, x: 0, y: layout.windowBottomY + dy, rw: w, rh: 1, color: RGBA8(r: 120, g: 102, b: 175, a: a))
+            fillRect(&pixels, w: w, h: h, x: 0, y: layout.windowBottomY + dy, rw: w, rh: 1, color: RGBA8(r: amb.spillRGB.0, g: amb.spillRGB.1, b: amb.spillRGB.2, a: a))
         }
 
         // Floor-grounded props with soft contact shadows (NO floating window-glass shelves, NO redundant wall clock, NO mystery purple square!)
@@ -664,6 +724,49 @@ public final class PixelOfficeRenderer: @unchecked Sendable {
                 if a == 0 { continue }
                 let c = RGBA8(r: color.r, g: color.g, b: color.b, a: a)
                 pixels[rowStart + px] = c.blended(over: pixels[rowStart + px])
+            }
+        }
+    }
+
+    private func drawInteractionBubble(_ kind: OfficeInteractionKind, into pixels: inout [RGBA8], w: Int, h: Int, cx: Int, topY: Int) {
+        let pattern: [String]
+        let fill: RGBA8
+        switch kind {
+        case .happy:
+            pattern = [
+                ".##.##.",
+                "#######",
+                ".#####.",
+                "..###..",
+                "...#...",
+            ]
+            fill = RGBA8(hex: 0xff6b93)
+        case .shy:
+            pattern = [
+                "...#...",
+                "..###..",
+                ".#####.",
+                "..###..",
+                "...#...",
+            ]
+            fill = RGBA8(hex: 0xffd166)
+        case .sleepy:
+            drawPixelText("Z", into: &pixels, w: w, h: h, x: cx - 2, y: topY, color: PixtuoidTheme.sleepZ)
+            return
+        }
+        let x0 = cx - 3
+        let y0 = max(1, topY)
+        let outline = RGBA8(hex: 0x1a1726)
+        for (ry, row) in pattern.enumerated() {
+            for (rx, ch) in row.enumerated() where ch == "#" {
+                for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                    setPixel(&pixels, w: w, h: h, x: x0 + rx + dx, y: y0 + ry + dy, color: outline)
+                }
+            }
+        }
+        for (ry, row) in pattern.enumerated() {
+            for (rx, ch) in row.enumerated() where ch == "#" {
+                setPixel(&pixels, w: w, h: h, x: x0 + rx, y: y0 + ry, color: fill)
             }
         }
     }

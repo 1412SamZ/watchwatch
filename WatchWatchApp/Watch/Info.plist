@@ -28,5 +28,7 @@
 	<string>$(WW_COMPANION_BUNDLE_ID)</string>
 	<key>WKRunsIndependentlyOfCompanionApp</key>
 	<false/>
+	<key>WWAppGroupID</key>
+	<string>$(WW_APP_GROUP_ID)</string>
 </dict>
 </plist>

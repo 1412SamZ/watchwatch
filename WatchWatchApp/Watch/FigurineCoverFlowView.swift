@@ -1,5 +1,8 @@
 import CoreGraphics
 import SwiftUI
+#if os(watchOS)
+import WatchKit
+#endif
 #if canImport(WatchWatchCore)
 import WatchWatchCore
 #endif
@@ -9,6 +12,9 @@ import WatchWatchCore
 /// side cards and Digital Crown focus stays exclusively on the album stack. Zero networking, 0 FPS idle.
 struct FigurineCoverFlowView: View {
     let characters: [ChibiCharacterData]
+    var pinnedDLCId: String? = nil
+    var hapticsEnabled: Bool = true
+    var onTogglePin: ((String) -> Void)? = nil
     var onDismiss: (() -> Void)? = nil
 
     /// Base/modular original characters NEVER enter the figurine showcase.
@@ -196,8 +202,8 @@ struct FigurineCoverFlowView: View {
                         }
                         .padding(.horizontal, 12)
 
-                        // Generous invisible touch target (>= 34pt tall) around the compact state capsule.
-                        HStack(spacing: 8) {
+                        // Generous invisible touch target (>= 30pt tall) around compact state & pin capsules.
+                        HStack(spacing: 6) {
                             Button {
                                 cycleState(for: current)
                             } label: {
@@ -208,7 +214,7 @@ struct FigurineCoverFlowView: View {
                                         .font(.system(size: 10, weight: .semibold))
                                 }
                                 .foregroundStyle(curState.accent)
-                                .padding(.horizontal, 8)
+                                .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
                                 .background(Color.white.opacity(0.08), in: Capsule())
                                 .frame(minHeight: 30)
@@ -216,8 +222,29 @@ struct FigurineCoverFlowView: View {
                             }
                             .buttonStyle(.plain)
 
+                            if let onTogglePin {
+                                let isPinned = (pinnedDLCId == current.id)
+                                Button {
+                                    onTogglePin(current.id)
+                                } label: {
+                                    HStack(spacing: 2) {
+                                        Image(systemName: isPinned ? "pin.fill" : "pin")
+                                            .font(.system(size: 8, weight: .bold))
+                                        Text(isPinned ? "已上桌" : "上桌")
+                                            .font(.system(size: 9.5, weight: .semibold))
+                                    }
+                                    .foregroundStyle(isPinned ? Color(red: 1.0, green: 0.84, blue: 0.27) : .white.opacity(0.84))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(isPinned ? Color(red: 1.0, green: 0.84, blue: 0.27).opacity(0.18) : Color.white.opacity(0.08), in: Capsule())
+                                    .frame(minHeight: 30)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+
                             Text("\(activeIndex + 1)/\(clampedCount)")
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(.white.opacity(0.72))
                         }
 
@@ -428,6 +455,9 @@ struct FigurineCoverFlowView: View {
     private func cycleState(for ch: ChibiCharacterData) {
         let next = state(for: ch).next()
         statesById[ch.id] = next
+        #if os(watchOS)
+        if hapticsEnabled { WKInterfaceDevice.current().play(.click) }
+        #endif
         warmSprite(for: ch, stateKey: next.rawValue)
         withAnimation(.easeOut(duration: 0.08)) { bounceScale = 0.94 }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
